@@ -1,0 +1,28 @@
+[project]
+name = "comfyui-shortscaptions"
+description = "TikTok / CapCut-style word-highlight captions (ASS) for ComfyUI, plus a standalone CLI."
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["comfyui", "subtitles", "ass", "captions", "tiktok", "shorts", "ffmpeg"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Repository = "https://github.com/liam-ltf/ComfyUI-ShortsCaptions"
+Documentation = "https://github.com/liam-ltf/ComfyUI-ShortsCaptions#readme"
+"Bug Tracker" = "https://github.com/liam-ltf/ComfyUI-ShortsCaptions/issues"
+
+[project.optional-dependencies]
+preview = ["pillow"]
+dev = ["pytest", "pillow"]
+
+[tool.comfy]
+# TODO: create a publisher at https://registry.comfy.org and paste the PublisherId
+# here before running `comfy node publish`. Do not publish until this is set.
+PublisherId = "TODO"
+DisplayName = "ComfyUI-ShortsCaptions"
+includes = []

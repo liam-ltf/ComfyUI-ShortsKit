@@ -1,0 +1,14 @@
+{
+  "duration": 4.2,
+  "text": "Picture a scale-up with 1,400 clusters.",
+  "words": [
+    {"word": "Picture", "start": 0.0, "end": 0.32, "probability": 0.99},
+    {"word": "a", "start": 0.32, "end": 0.48, "probability": 0.99},
+    {"word": "scale", "start": 0.48, "end": 0.68, "probability": 0.98},
+    {"word": "-up", "start": 0.68, "end": 0.9, "probability": 0.9},
+    {"word": "with", "start": 0.9, "end": 1.1, "probability": 0.99},
+    {"word": "1", "start": 1.1, "end": 1.35, "probability": 0.7},
+    {"word": ",400", "start": 1.35, "end": 1.8, "probability": 0.99},
+    {"word": "clusters.", "start": 1.8, "end": 2.3, "probability": 0.99}
+  ]
+}
