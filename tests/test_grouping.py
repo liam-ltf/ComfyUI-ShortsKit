@@ -1,4 +1,4 @@
-from shorts_captions.words import Word, group_words, merge_tokens
+from shortskit.captions.words import Word, group_words, merge_tokens
 
 
 def W(text, start, end):

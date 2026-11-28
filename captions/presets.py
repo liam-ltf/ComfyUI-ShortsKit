@@ -9,9 +9,10 @@ from typing import Any
 
 from .style import CaptionStyle
 
-# Default presets live next to the package, at <repo>/presets/captions.json
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PRESETS_PATH = _REPO_ROOT / "presets" / "captions.json"
+# Default presets live next to the package, at captions/presets/captions.json
+_PKG_DIR = Path(__file__).resolve().parent
+_PACK_ROOT = _PKG_DIR.parent
+DEFAULT_PRESETS_PATH = _PKG_DIR / "presets" / "captions.json"
 
 
 def _read_file(path: Path) -> dict[str, Any]:
@@ -95,7 +96,7 @@ def presets_for_frontend(path: str | Path | None = None) -> dict[str, Any]:
 
 def write_frontend_presets(dest: str | Path | None = None) -> Path:
     """Write web/presets.json next to the pack (or to dest)."""
-    out = Path(dest) if dest else _REPO_ROOT / "web" / "presets.json"
+    out = Path(dest) if dest else _PACK_ROOT / "web" / "presets.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(presets_for_frontend(), indent=2) + "\n", encoding="utf-8")
     return out

@@ -179,7 +179,7 @@ def _cmd_preview(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="python -m shorts_captions",
+        prog="python shortskit_cli.py",
         description="Build TikTok-style word-highlight captions (ASS) from word-timed JSON and burn them with ffmpeg.",
     )
     sub = parser.add_subparsers(dest="command", required=True)

@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from nodes import (
+from shortskit.captions.nodes import (
     BURN_HIDDEN_STYLE_WIDGETS,
     WORDS_JSON_CONFLICT,
     BurnCaptions,
@@ -12,16 +12,16 @@ from nodes import (
     select_preview_index,
     write_png_rgb,
 )
-from shorts_captions import __version__
-from shorts_captions.core import build_ass, caption_line_at
-from shorts_captions.style import CaptionStyle, apply_overrides
-from shorts_captions.words import Word
+from shortskit.captions import __version__
+from shortskit.captions.core import build_ass, caption_line_at
+from shortskit.captions.style import CaptionStyle, apply_overrides
+from shortskit.captions.words import Word
 
 
-def test_version_is_0_3_1():
-    assert __version__ == "0.3.1"
+def test_version_is_0_4_0():
+    assert __version__ == "0.4.0"
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
-    assert 'version = "0.3.1"' in pyproject.read_text(encoding="utf-8")
+    assert 'version = "0.4.0"' in pyproject.read_text(encoding="utf-8")
 
 
 def test_web_directory_exported():
@@ -153,7 +153,7 @@ def test_burn_captions_v03_schema():
 
 
 def test_burn_preview_returns_one_frame(tmp_path):
-    from shorts_captions.burn import find_ffmpeg
+    from shortskit.captions.burn import find_ffmpeg
 
     try:
         find_ffmpeg()
@@ -201,7 +201,7 @@ def test_burn_words_conflict_error():
 
 
 def test_images_and_video_conflict():
-    from nodes import IMAGES_VIDEO_CONFLICT, images_and_video_connected
+    from shortskit.captions.nodes import IMAGES_VIDEO_CONFLICT, images_and_video_connected
 
     frames = np.zeros((2, 8, 8, 3), dtype=np.uint8)
     assert images_and_video_connected(frames, object()) is True
@@ -221,8 +221,8 @@ def test_images_and_video_conflict():
 
 
 def test_frontend_presets_and_font_routes():
-    from shorts_captions.presets import presets_for_frontend
-    from shorts_captions_routes import font_path, presets_payload
+    from shortskit.captions.presets import presets_for_frontend
+    from shortskit.captions.routes import font_path, presets_payload
 
     payload = presets_payload()
     assert payload == presets_for_frontend()

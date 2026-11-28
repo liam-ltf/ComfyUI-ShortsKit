@@ -11,55 +11,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-_AUTO_NAMES = frozenset({"", "ffmpeg", "auto", "default"})
-
-
-def _which_ffmpeg(value: str) -> str | None:
-    path = Path(value).expanduser()
-    if path.is_file():
-        return str(path)
-    return shutil.which(value)
-
-
-def find_ffmpeg(explicit: str | None = None) -> str:
-    """Locate an ffmpeg binary.
-
-    Search order:
-    1. Explicit path / name (ignored when empty, 'ffmpeg', 'auto', or 'default')
-    2. SHORTS_CAPTIONS_FFMPEG, ASS_SUBTITLES_FFMPEG, or FFMPEG_PATH
-    3. ``ffmpeg`` on PATH
-    4. ``imageio_ffmpeg.get_ffmpeg_exe()`` (often present in a ComfyUI venv)
-    """
-    if explicit is not None and str(explicit).strip().lower() not in _AUTO_NAMES:
-        found = _which_ffmpeg(str(explicit).strip())
-        if found:
-            return found
-        raise FileNotFoundError(f"ffmpeg not found: {explicit}")
-
-    for env_key in ("SHORTS_CAPTIONS_FFMPEG", "ASS_SUBTITLES_FFMPEG", "FFMPEG_PATH"):
-        env = os.environ.get(env_key)
-        if env and str(env).strip():
-            found = _which_ffmpeg(str(env).strip())
-            if found:
-                return found
-
-    found = shutil.which("ffmpeg")
-    if found:
-        return found
-
-    try:
-        from imageio_ffmpeg import get_ffmpeg_exe
-
-        exe = get_ffmpeg_exe()
-        if exe and Path(exe).is_file():
-            return str(exe)
-    except Exception:
-        pass
-
-    raise FileNotFoundError(
-        "ffmpeg was not found on PATH or via imageio_ffmpeg. "
-        "Install ffmpeg, or set ffmpeg_path / SHORTS_CAPTIONS_FFMPEG."
-    )
+from ..common.ffmpeg import find_ffmpeg, is_auto, which_ffmpeg  # noqa: E402,F401  (re-exported)
 
 
 def escape_filter_path(path: str | Path) -> str:

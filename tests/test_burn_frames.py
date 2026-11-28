@@ -3,10 +3,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from shorts_captions.burn import burn_frames_ass, find_ffmpeg
-from shorts_captions.core import build_ass, words_to_ass
-from shorts_captions.style import CaptionStyle
-from shorts_captions.words import Word, resolve_caption_words
+from shortskit.captions.burn import burn_frames_ass, find_ffmpeg
+from shortskit.captions.core import build_ass, words_to_ass
+from shortskit.captions.style import CaptionStyle
+from shortskit.captions.words import Word, resolve_caption_words
 
 
 def _ffmpeg_or_skip() -> str:

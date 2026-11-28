@@ -2,10 +2,10 @@ import re
 
 from pathlib import Path
 
-from shorts_captions.core import ass_time, build_ass, escape_ass_text
-from shorts_captions.presets import load_preset
-from shorts_captions.style import CaptionStyle, hex_to_ass
-from shorts_captions.words import Word
+from shortskit.captions.core import ass_time, build_ass, escape_ass_text
+from shortskit.captions.presets import load_preset
+from shortskit.captions.style import CaptionStyle, hex_to_ass
+from shortskit.captions.words import Word
 
 EXTRAS_FILE = Path(__file__).resolve().parent.parent / "examples" / "extra_presets.json"
 
@@ -127,8 +127,8 @@ def test_anchor_places_margin_v_in_lower_middle():
 
 
 def test_merged_number_renders_as_one_word(tmp_path):
-    from shorts_captions.core import words_to_ass
-    from shorts_captions.words import merge_tokens
+    from shortskit.captions.core import words_to_ass
+    from shortskit.captions.words import merge_tokens
 
     payload = {
         "words": [

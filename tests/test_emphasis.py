@@ -1,5 +1,5 @@
-from shorts_captions.core import build_ass
-from shorts_captions.style import (
+from shortskit.captions.core import build_ass
+from shortskit.captions.style import (
     CaptionStyle,
     hex_to_ass,
     is_keyword,
@@ -9,7 +9,7 @@ from shorts_captions.style import (
     parse_palette,
     palette_colour,
 )
-from shorts_captions.words import Word
+from shortskit.captions.words import Word
 
 
 PALETTE = "#C6FF00,#FFD400,#FF3B30"

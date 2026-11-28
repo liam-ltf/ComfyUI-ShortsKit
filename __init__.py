@@ -1,30 +1,26 @@
-"""ComfyUI entry point for the ComfyUI-ShortsCaptions custom node pack."""
+"""ComfyUI-ShortsKit: captions and motion nodes for vertical shorts.
+
+One custom node pack with two groups of nodes:
+
+* ShortsKit/Captions: word-highlight captions (Burn Captions, Caption Style, legacy nodes)
+* ShortsKit/Motion: animated zoom, icons, counter, kinetic text, cost bar
+"""
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
+from .captions.nodes import NODE_CLASS_MAPPINGS as _CAPTION_NODES
+from .captions.nodes import NODE_DISPLAY_NAME_MAPPINGS as _CAPTION_NAMES
+from .captions.routes import register_routes
 
-# Ensure `import shorts_captions` works when ComfyUI loads this folder as a custom node.
-_ROOT = Path(__file__).resolve().parent
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+NODE_CLASS_MAPPINGS = dict(_CAPTION_NODES)
+NODE_DISPLAY_NAME_MAPPINGS = dict(_CAPTION_NAMES)
 
-try:
-    from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
-except ImportError:  # loaded outside a package (tests, some ComfyUI loaders)
-    from nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
-
+# The editor JavaScript, presets.json and fonts live in ./web.
 WEB_DIRECTORY = "./web"
 
 try:
-    from .shorts_captions_routes import register_routes
-except ImportError:
-    from shorts_captions_routes import register_routes
-
-try:
     register_routes()
-except Exception:
+except Exception:  # the editor falls back to the static web/presets.json
     pass
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

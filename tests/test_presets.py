@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from shorts_captions.core import build_ass
-from shorts_captions.presets import list_presets, load_preset, load_presets_file
-from shorts_captions.style import apply_overrides, hex_to_ass
-from shorts_captions.words import Word
+from shortskit.captions.core import build_ass
+from shortskit.captions.presets import list_presets, load_preset, load_presets_file
+from shortskit.captions.style import apply_overrides, hex_to_ass
+from shortskit.captions.words import Word
 
 REQUIRED = [
     "Classic white outline",
@@ -184,7 +184,7 @@ def test_spotlight_dims_inactive_words():
 
 def test_hormozi_enables_palette_and_auto_numbers_by_default():
     style = load_preset("Hormozi bold uppercase")
-    from shorts_captions.style import parse_palette
+    from shortskit.captions.style import parse_palette
 
     colours = parse_palette(style.highlight_palette)
     assert colours == ["#C6FF00", "#FFD400", "#FF3B30"]

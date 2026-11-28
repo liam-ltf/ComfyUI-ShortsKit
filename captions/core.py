@@ -80,7 +80,7 @@ def _style_section(style: CaptionStyle) -> list[str]:
 def _header(style: CaptionStyle) -> list[str]:
     return [
         "[Script Info]",
-        "Title: ShortsCaptions",
+        "Title: ShortsKit",
         "ScriptType: v4.00+",
         f"PlayResX: {int(style.play_res_x)}",
         f"PlayResY: {int(style.play_res_y)}",

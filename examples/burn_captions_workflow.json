@@ -245,7 +245,7 @@
   "groups": [],
   "config": {},
   "extra": {
-    "info": "Example: connect a video loader into Burn Captions, then Video Combine or Create Video + Save Video. Place captions with the visual editor (preview + drag). Clone ComfyUI-ShortsCaptions into custom_nodes and restart or refresh the frontend."
+    "info": "Example: connect a video loader into Burn Captions, then Video Combine or Create Video + Save Video. Place captions with the visual editor (preview + drag). Clone ComfyUI-ShortsKit into custom_nodes and restart or refresh the frontend."
   },
   "version": 0.4
 }

@@ -1,4 +1,4 @@
-from nodes import (
+from shortskit.captions.nodes import (
     NODE_CLASS_MAPPINGS,
     NODE_DISPLAY_NAME_MAPPINGS,
     BurnASSSubtitles,
@@ -45,12 +45,12 @@ def test_burn_captions_schema():
     assert optional["ffmpeg_path"][1]["default"] == ""
     assert BurnCaptions.RETURN_TYPES == ("IMAGE", "AUDIO", "FLOAT", "VIDEO")
     assert BurnCaptions.RETURN_NAMES == ("images", "audio", "fps", "video")
-    assert BurnCaptions.CATEGORY == "ShortsCaptions"
+    assert BurnCaptions.CATEGORY == "ShortsKit/Captions"
 
 
 def test_legacy_nodes_keep_class_names_and_move_category():
-    assert WordsJsonToASS.CATEGORY == "ShortsCaptions/legacy"
-    assert BurnASSSubtitles.CATEGORY == "ShortsCaptions/legacy"
+    assert WordsJsonToASS.CATEGORY == "ShortsKit/Captions/legacy"
+    assert BurnASSSubtitles.CATEGORY == "ShortsKit/Captions/legacy"
     types = WordsJsonToASS.INPUT_TYPES()
     assert "words_spec" in types["required"]
     assert "output_path" in types["required"]

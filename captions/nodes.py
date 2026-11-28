@@ -1,7 +1,7 @@
 """ComfyUI nodes for building and burning word-highlight captions (ASS).
 
 These classes are imported only when the pack is loaded as a custom node.
-The core library (shorts_captions) does not import ComfyUI.
+The core library (the rest of the captions package) does not import ComfyUI.
 """
 
 from __future__ import annotations
@@ -11,14 +11,14 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from shorts_captions.burn import burn_ass, burn_frames_ass, find_ffmpeg
-from shorts_captions.core import build_ass, caption_line_at, words_to_ass
-from shorts_captions.presets import list_presets, load_preset, preset_summary
-from shorts_captions.style import CaptionStyle, apply_overrides
-from shorts_captions.words import resolve_caption_words
+from .burn import burn_ass, burn_frames_ass, find_ffmpeg
+from .core import build_ass, caption_line_at, words_to_ass
+from .presets import list_presets, load_preset, preset_summary
+from .style import CaptionStyle, apply_overrides
+from .words import resolve_caption_words
 
-CATEGORY = "ShortsCaptions"
-CATEGORY_LEGACY = "ShortsCaptions/legacy"
+CATEGORY = "ShortsKit/Captions"
+CATEGORY_LEGACY = "ShortsKit/Captions/legacy"
 
 _FROM_PRESET = "from preset"
 _BOX_CHOICES = [_FROM_PRESET, "on", "off"]

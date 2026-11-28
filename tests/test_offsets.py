@@ -1,5 +1,5 @@
-from shorts_captions.core import ass_time, build_ass
-from shorts_captions.words import Word, compute_offsets, parse_words_spec, split_path_offset
+from shortskit.captions.core import ass_time, build_ass
+from shortskit.captions.words import Word, compute_offsets, parse_words_spec, split_path_offset
 
 
 def test_compute_offsets_without_crossfade():

@@ -1,4 +1,4 @@
-"""Contact-sheet helpers used by `python -m shorts_captions preview`."""
+"""Contact-sheet helpers used by `shortskit_cli.py preview`."""
 
 from __future__ import annotations
 

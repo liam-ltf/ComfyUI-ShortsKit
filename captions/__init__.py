@@ -40,4 +40,4 @@ __all__ = [
     "words_to_ass",
 ]
 
-__version__ = "0.3.1"
+from ..common import __version__  # noqa: E402

@@ -8,6 +8,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
+from ..common.words_io import read_json_source, word_items
+
 # Next-token prefixes that should be glued to the previous token
 # ("1" + ",400" → "1,400", "scale" + "-up" → "scale-up", "don" + "'t" → "don't").
 _ATTACH_PREFIX = set("-,.:;!?%'\")]}%")
@@ -42,17 +44,8 @@ def load_words(source: str | Path | dict | Sequence[Any]) -> list[Word]:
 
     A bare list of those objects is also accepted.
     """
-    data: Any
-    if isinstance(source, (str, Path)):
-        path = Path(source)
-        data = json.loads(path.read_text(encoding="utf-8"))
-    else:
-        data = source
-
-    if isinstance(data, dict):
-        items = data.get("words") or data.get("tokens") or []
-    else:
-        items = data
+    data = read_json_source(source, inline_json=False)
+    items = word_items(data)
 
     words: list[Word] = []
     for item in items:

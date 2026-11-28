@@ -64,7 +64,7 @@ function extensionBase() {
   try {
     return new URL("..", import.meta.url).href.replace(/\/$/, "");
   } catch (_err) {
-    return "/extensions/ComfyUI-ShortsCaptions";
+    return "/extensions/ComfyUI-ShortsKit";
   }
 }
 

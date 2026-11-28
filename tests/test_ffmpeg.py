@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from shorts_captions.burn import escape_filter_path, find_ffmpeg
+from shortskit.captions.burn import escape_filter_path, find_ffmpeg
 
 
 def test_escape_filter_path_quotes_and_escapes_drive_colon(tmp_path, monkeypatch):
@@ -21,7 +21,7 @@ def test_escape_filter_path_quotes_and_escapes_drive_colon(tmp_path, monkeypatch
 
 def test_escape_filter_path_windows_drive_shape():
     # Unit-test the exact string we will hand to ffmpeg, using a fake resolved path.
-    import shorts_captions.burn as burn
+    import shortskit.captions.burn as burn
 
     class FakePath:
         def __init__(self, value):
@@ -65,7 +65,7 @@ def test_find_ffmpeg_skips_auto_names_and_uses_path(monkeypatch, tmp_path):
     monkeypatch.delenv("SHORTS_CAPTIONS_FFMPEG", raising=False)
     monkeypatch.delenv("ASS_SUBTITLES_FFMPEG", raising=False)
     monkeypatch.delenv("FFMPEG_PATH", raising=False)
-    monkeypatch.setattr("shorts_captions.burn.shutil.which", lambda name: str(binary) if name == "ffmpeg" else None)
+    monkeypatch.setattr("shortskit.captions.burn.shutil.which", lambda name: str(binary) if name == "ffmpeg" else None)
 
     for token in ("", "ffmpeg", "auto", "default", "AUTO"):
         assert find_ffmpeg(token) == str(binary)
@@ -83,7 +83,7 @@ def test_find_ffmpeg_env_then_path_then_imageio(monkeypatch, tmp_path):
     imageio_bin.chmod(0o755)
 
     monkeypatch.setenv("SHORTS_CAPTIONS_FFMPEG", str(env_bin))
-    monkeypatch.setattr("shorts_captions.burn.shutil.which", lambda name: str(path_bin) if name == "ffmpeg" else None)
+    monkeypatch.setattr("shortskit.captions.burn.shutil.which", lambda name: str(path_bin) if name == "ffmpeg" else None)
 
     assert find_ffmpeg(None) == str(env_bin)
 
@@ -92,7 +92,7 @@ def test_find_ffmpeg_env_then_path_then_imageio(monkeypatch, tmp_path):
     monkeypatch.delenv("FFMPEG_PATH", raising=False)
     assert find_ffmpeg(None) == str(path_bin)
 
-    monkeypatch.setattr("shorts_captions.burn.shutil.which", lambda name: None)
+    monkeypatch.setattr("shortskit.captions.burn.shutil.which", lambda name: None)
 
     import sys
     import types
@@ -107,7 +107,7 @@ def test_find_ffmpeg_raises_when_nothing_found(monkeypatch):
     monkeypatch.delenv("SHORTS_CAPTIONS_FFMPEG", raising=False)
     monkeypatch.delenv("ASS_SUBTITLES_FFMPEG", raising=False)
     monkeypatch.delenv("FFMPEG_PATH", raising=False)
-    monkeypatch.setattr("shorts_captions.burn.shutil.which", lambda name: None)
+    monkeypatch.setattr("shortskit.captions.burn.shutil.which", lambda name: None)
     import sys
     monkeypatch.setitem(sys.modules, "imageio_ffmpeg", None)
     with pytest.raises(FileNotFoundError, match="imageio_ffmpeg"):

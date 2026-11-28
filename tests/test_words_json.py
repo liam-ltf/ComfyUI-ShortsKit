@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from shorts_captions.words import parse_words_json, resolve_caption_words
+from shortskit.captions.words import parse_words_json, resolve_caption_words
 
 
 SAMPLE = {
