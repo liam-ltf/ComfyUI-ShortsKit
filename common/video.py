@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from .ffmpeg import find_ffmpeg
 
@@ -119,4 +120,130 @@ def still_jpeg(path: str | Path, seconds: float, cache_dir: str | Path, width: i
     proc = subprocess.run(cmd, capture_output=True, creationflags=_CREATE_FLAGS)
     if proc.returncode != 0 or not out.is_file():
         raise RuntimeError(f"ffmpeg could not grab a frame: {proc.stderr.decode(errors='replace')[-300:]}")
+    prune_cache(out_dir, max_files=1500, pattern="still_*.jpg")
     return out
+
+
+# ---- editor helpers: cached probe, frame-exact stills, low-res strip ---------------
+
+_PROBE_CACHE: dict[tuple[str, int], VideoInfo] = {}
+
+
+def probe_cached(path: str | Path, ffmpeg: Optional[str] = None) -> VideoInfo:
+    """probe() memoised on (path, mtime) so scrubbing does not re-run ffmpeg -i."""
+    src = Path(path)
+    key = (str(src.resolve()), src.stat().st_mtime_ns)
+    info = _PROBE_CACHE.get(key)
+    if info is None:
+        info = probe(src, ffmpeg)
+        if len(_PROBE_CACHE) > 256:
+            _PROBE_CACHE.clear()
+        _PROBE_CACHE[key] = info
+    return info
+
+
+def frame_time(info: VideoInfo, seconds: float) -> float:
+    """Snap a time to the start of its frame, inside the clip (stable cache keys)."""
+    fps = info.fps if info.fps > 0 else 25.0
+    last = max(0.0, (info.duration or 0.0) - 1.0 / fps) if info.duration else float("inf")
+    t = min(max(0.0, float(seconds or 0.0)), last)
+    return round(t * fps) / fps
+
+
+def clamp_width(width: Any, default: int = 360) -> int:
+    try:
+        value = int(float(width))
+    except (TypeError, ValueError):
+        value = default
+    value = max(64, min(1080, value))
+    return value - value % 2
+
+
+class BytesLRU:
+    """Small in-memory LRU of encoded images, bounded by total bytes."""
+
+    def __init__(self, max_bytes: int = 48 * 1024 * 1024):
+        self.max_bytes = max_bytes
+        self.size = 0
+        self._data: "OrderedDict[str, bytes]" = OrderedDict()
+        self.hits = 0
+        self.misses = 0
+
+    def get(self, key: str) -> Optional[bytes]:
+        value = self._data.get(key)
+        if value is None:
+            self.misses += 1
+            return None
+        self._data.move_to_end(key)
+        self.hits += 1
+        return value
+
+    def put(self, key: str, value: bytes) -> None:
+        if key in self._data:
+            self.size -= len(self._data.pop(key))
+        self._data[key] = value
+        self.size += len(value)
+        while self.size > self.max_bytes and len(self._data) > 1:
+            _, old = self._data.popitem(last=False)
+            self.size -= len(old)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+def prune_cache(cache_dir: str | Path, max_files: int = 1500, pattern: str = "*.jpg") -> int:
+    """Delete the oldest cached images beyond max_files. Returns how many were removed."""
+    folder = Path(cache_dir)
+    try:
+        files = sorted(folder.glob(pattern), key=lambda p: p.stat().st_mtime)
+    except OSError:
+        return 0
+    extra = len(files) - max_files
+    removed = 0
+    for old in files[:max(0, extra)]:
+        try:
+            old.unlink()
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def strip_layout(info: VideoInfo, step: float = 0.5, width: int = 180, max_tiles: int = 120,
+                 columns: int = 10) -> dict:
+    """Tile grid for a low-res strip: one frame every `step` seconds."""
+    duration = max(info.duration or 0.0, 1.0 / (info.fps or 25.0))
+    step = max(0.1, float(step or 0.5))
+    if duration / step + 1 > max_tiles:
+        step = duration / (max_tiles - 1)
+    count = int(duration / step) + 1
+    cols = max(1, min(count, columns))
+    rows = -(-count // cols)
+    tile_w = clamp_width(width, 180)
+    aspect = (info.height / info.width) if info.width else 16 / 9
+    tile_h = max(2, int(round(tile_w * aspect / 2.0)) * 2)
+    return {"step": step, "count": count, "cols": cols, "rows": rows, "tile_w": tile_w, "tile_h": tile_h,
+            "times": [round(k * step, 4) for k in range(count)], "duration": info.duration, "fps": info.fps,
+            "width": info.width, "height": info.height}
+
+
+def strip_jpeg(path: str | Path, info: VideoInfo, cache_dir: str | Path, step: float = 0.5, width: int = 180,
+               ffmpeg: Optional[str] = None) -> tuple[Path, dict]:
+    """A cached sprite sheet (JPEG grid) of low-res frames, plus its layout."""
+    src = Path(path)
+    layout = strip_layout(info, step, width)
+    key = hashlib.sha1(f"{src.resolve()}|{src.stat().st_mtime_ns}|{layout['step']:.4f}|{layout['tile_w']}"
+                       .encode()).hexdigest()[:20]
+    out_dir = Path(cache_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"strip_{key}.jpg"
+    if not (out.is_file() and out.stat().st_size > 0):
+        exe = ffmpeg or find_ffmpeg()
+        vf = (f"fps=1/{layout['step']:.4f},scale={layout['tile_w']}:{layout['tile_h']},"
+              f"tile={layout['cols']}x{layout['rows']}")
+        cmd = [exe, "-v", "error", "-y", "-i", str(src), "-vf", vf, "-frames:v", "1", "-q:v", "5", str(out)]
+        proc = subprocess.run(cmd, capture_output=True, creationflags=_CREATE_FLAGS)
+        if proc.returncode != 0 or not out.is_file():
+            raise RuntimeError(f"ffmpeg could not build the strip: {proc.stderr.decode(errors='replace')[-300:]}")
+        prune_cache(out_dir, max_files=200, pattern="strip_*.jpg")
+    return out, layout

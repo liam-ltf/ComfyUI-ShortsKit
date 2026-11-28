@@ -100,12 +100,16 @@ export function withQuery(path, params) {
 }
 
 export async function getJson(path, params) {
-  const response = await fetch(withQuery(path, params));
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok && !data.error) {
-    data.error = `HTTP ${response.status}`;
+  try {
+    const response = await fetch(withQuery(path, params));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok && !data.error) {
+      data.error = `HTTP ${response.status}`;
+    }
+    return data;
+  } catch (err) {
+    return { error: String(err) };
   }
-  return data;
 }
 
 let catalogPromise = null;
@@ -216,19 +220,36 @@ export function fetchWords(source) {
   return getJson("/shortskit/words", source.params);
 }
 
-export function stillUrl(sequence, seconds) {
-  return withQuery("/shortskit/still", { ...sequence, t: Math.max(0, Number(seconds) || 0).toFixed(2) });
+export function stillUrl(sequence, seconds, width = 360) {
+  return withQuery("/shortskit/still", { ...sequence, t: Math.max(0, Number(seconds) || 0).toFixed(3), width });
+}
+
+export function stripUrl(sequence, step = 0.5, width = 180, image = false) {
+  return withQuery("/shortskit/strip", { ...sequence, step, width, image: image ? 1 : "" });
+}
+
+export async function postJson(path, body) {
+  try {
+    const response = await fetch(apiUrl(path), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok && !data.error) {
+      data.error = `HTTP ${response.status}`;
+    }
+    return data;
+  } catch (err) {
+    return { error: String(err) };
+  }
 }
 
 export function iconUrl(dir, file) {
   return withQuery("/shortskit/icon", { dir, file });
 }
 
-const NORMALIZE = /[^\p{L}\p{N}_%$€]/gu;
-
-export function normalizeToken(token) {
-  return String(token ?? "").toLowerCase().replace(/,/g, "").replace(NORMALIZE, "");
-}
+export { normalizeToken } from "./shortskit_timeline.js";
 
 export function el(tag, style = "", text = "") {
   const node = document.createElement(tag);

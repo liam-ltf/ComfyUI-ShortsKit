@@ -57,7 +57,7 @@ Open one of the workflows in [`examples/`](examples) (drag the `.json` into Comf
 | [`burn_captions_workflow.json`](examples/burn_captions_workflow.json) | Load video, Burn Captions with the visual editor, save |
 | [`words_to_ass_workflow.json`](examples/words_to_ass_workflow.json) | Legacy file-based path: words.json to `.ass`, then burn |
 | [`animated_zoom_workflow.json`](examples/animated_zoom_workflow.json) | Push-in plus a punch-in |
-| [`animated_icons_workflow.json`](examples/animated_icons_workflow.json) | Keyword-timed icons (bring your own PNGs) |
+| [`animated_icons_workflow.json`](examples/animated_icons_workflow.json) | Load Sequence → keyword-timed icons with the visual editor (bring your own PNGs) |
 | [`animated_counter_workflow.json`](examples/animated_counter_workflow.json) | Counter 0 to 42 with pop and colour shift |
 | [`kinetic_text_workflow.json`](examples/kinetic_text_workflow.json) | Slam and stagger text |
 | [`cost_bar_workflow.json`](examples/cost_bar_workflow.json) | Two cost bars on a card |
@@ -343,15 +343,16 @@ Positions `x`, `y` are the element centre in % of the canvas. All times are in s
 
 #### Animated Icons (`ShortsAnimatedIcons`)
 
-**Visual editor.** Connect `words` (from Load Sequence or Fix Words) and the node shows the transcript as word chips, a preview frame and the list of icons:
+**Visual editor.** Connect **Load Sequence** to the node (its `images`, or its `words` through Fix Words) and the editor shows the real video under a time slider, the transcript as word chips, and the list of icons:
 
-1. Click a word chip to add an icon that appears on that word (or press **+ add icon**).
-2. Click the icon thumbnail to pick another icon from the icon folder.
-3. Press the green **in:** button and click the word where it appears, the red **out:** button and click the word where it leaves (**to end** keeps it until the clip ends).
-4. Drag the icon on the preview to move it; drag the yellow square to resize it.
-5. Choose the entrance, idle and exit moves in the three menus.
+1. **Scrub** the slider (or press ▶) to move through the sequence. The frame at that time is shown with only the icons that are on screen at that moment, in their entrance / idle / exit state, computed with the same formulas and timings as the render. The word being spoken is outlined in blue.
+2. **Click a word** to jump there. **Double-click a word** (or press **+ add icon** at the current time) to add an icon that appears on that word.
+3. Click the icon thumbnail to pick another icon from the icon folder.
+4. Press the green **in:** button and click the word where the icon appears, or the red **out:** button and click the word where it leaves (**to end** keeps it until the clip ends). Selecting an icon in the list moves the slider to its entrance.
+5. **Drag** the icon on the frame to move it; drag the yellow square to resize it. An icon that is not on screen at the current time is drawn faded when selected, so it can still be placed.
+6. Choose the entrance, idle and exit moves in the three menus.
 
-The preview is a still of the sequence at the selected icon's entrance (needs Load Sequence upstream). The editor only writes `timeline_json` (tick **show JSON** to see or edit it by hand); nothing is queued. `icon_dir` is a dropdown of the configured icon folders (`auto` searches all of them).
+Frames come from the sequence file: a low-res strip loads first so scrubbing is instant, then the exact frame replaces it when you stop (frames are cached on disk in ComfyUI's temp folder and in memory). Without Load Sequence upstream, the editor says so and still works on the words from `words_json`. The editor only writes `timeline_json` (tick **show JSON** to see or edit it by hand); nothing is queued. `icon_dir` is a dropdown of the configured icon folders (`auto` searches all of them).
 
 `timeline_json` is a list of items. Words come from the `words` input, or `words_json` (legacy: a Whisper `words.json` as inline JSON, an absolute path, or a path relative to ComfyUI's `input/` folder).
 

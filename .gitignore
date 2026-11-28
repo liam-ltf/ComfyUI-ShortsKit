@@ -13,3 +13,6 @@ venv/
 !docs/
 !docs/**
 !examples/**
+# Keep bytecode out even inside re-included folders
+examples/__pycache__/
+**/__pycache__/

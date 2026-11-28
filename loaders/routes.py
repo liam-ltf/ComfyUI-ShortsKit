@@ -1,10 +1,13 @@
 """PromptServer routes used by the Load Sequence, Fix Words and Animated Icons editors.
 
-All are read-only GETs except the words upload, which writes one validated JSON
-file into the configured uploads folder.
+All are read-only (icons_preview is a POST only to carry the timeline) except the words
+upload, which writes one validated JSON file into the configured uploads folder. Frames
+are cached on disk (temp/shortskit_stills) and in memory.
 """
 
 from __future__ import annotations
+
+import asyncio
 
 from . import api
 from ..common import sequences as seqs
@@ -63,15 +66,57 @@ def register_routes() -> bool:
             return web.Response(status=404, text="icon not found")
         return web.FileResponse(path, headers={"Cache-Control": "max-age=300"})
 
+    async def _off_loop(fn, *args):
+        # ffmpeg calls must not block the server's event loop.
+        return await asyncio.get_running_loop().run_in_executor(None, fn, *args)
+
+    def _seq(q):
+        return q.get("episode", ""), q.get("sequence", ""), q.get("take", seqs.LATEST)
+
     @routes.get("/shortskit/still")
     async def get_still(request):
         q = request.rel_url.query
         try:
-            path = api.still_for(api.config(), q.get("episode", ""), q.get("sequence", ""),
-                                 q.get("take", seqs.LATEST), float(q.get("t") or 0.0))
+            data, t = await _off_loop(api.still_bytes, api.config(), *_seq(q), float(q.get("t") or 0.0),
+                                      q.get("width") or 360)
         except Exception as exc:
             return _err(exc, 404)
-        return web.FileResponse(path, headers={"Cache-Control": "max-age=60"})
+        return web.Response(body=data, content_type="image/jpeg",
+                            headers={"Cache-Control": "max-age=300", "X-ShortsKit-Time": f"{t:.4f}"})
+
+    @routes.get("/shortskit/sequence_info")
+    async def get_sequence_info(request):
+        try:
+            return web.json_response(await _off_loop(api.sequence_info, api.config(), *_seq(request.rel_url.query)))
+        except Exception as exc:
+            return _err(exc, 404)
+
+    @routes.get("/shortskit/strip")
+    async def get_strip(request):
+        q = request.rel_url.query
+        try:
+            path, layout = await _off_loop(api.strip_for, api.config(), *_seq(q), q.get("step") or 0.5,
+                                           q.get("width") or 180)
+        except Exception as exc:
+            return _err(exc, 404)
+        if q.get("image"):
+            return web.FileResponse(path, headers={"Cache-Control": "max-age=300"})
+        return web.json_response(layout)
+
+    @routes.get("/shortskit/anim_spec")
+    async def get_anim_spec(_request):
+        return web.json_response(api.anim_spec())
+
+    @routes.post("/shortskit/icons_preview")
+    async def post_icons_preview(request):
+        try:
+            body = await request.json()
+        except Exception as exc:
+            return _err(exc)
+        if not isinstance(body, dict):
+            return _err(ValueError("JSON object expected"))
+        return web.json_response(await _off_loop(api.icons_preview, body.get("timeline", "[]"),
+                                                 body.get("words"), body.get("clip_end")))
 
     @routes.post("/shortskit/upload_words")
     async def upload_words(request):

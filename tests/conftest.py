@@ -26,4 +26,4 @@ def _has(module: str) -> bool:
 # The motion nodes need torch and Pillow; skip those files when they are missing.
 collect_ignore = []
 if not (_has("torch") and _has("PIL")):
-    collect_ignore += ["test_motion.py", "test_zoom.py", "test_pack.py", "test_v05_nodes.py"]
+    collect_ignore += ["test_motion.py", "test_zoom.py", "test_pack.py", "test_v05_nodes.py", "test_v051_preview.py"]

@@ -1,6 +1,10 @@
 // Visual timeline editor for the Animated Icons node.
-// Word chips come from the upstream Load Sequence / Load Words (+ Fix Words) through
-// /shortskit/words, the preview still from /shortskit/still, icons from /shortskit/icons.
+// - Word chips from the upstream Load Sequence / Load Words (+ Fix Words) via /shortskit/words.
+// - A time slider over the sequence: the real frame at t (/shortskit/still, snapped to a frame and
+//   cached) behind the icons, a low-res strip (/shortskit/strip) while scrubbing or playing.
+// - Only icons on screen at t are drawn, with their in/idle/out state computed by the same formulas
+//   and numbers as the render (shortskit_anim.js + /shortskit/anim_spec), on timings resolved by
+//   the server exactly like the node does (/shortskit/icons_preview).
 // Nothing is queued: the editor only rewrites the timeline_json widget.
 
 import {
@@ -11,102 +15,61 @@ import {
   getJson,
   hideWidget,
   iconUrl,
-  normalizeToken,
+  postJson,
   setWidgetValue,
   showWidget,
   stillUrl,
+  stripUrl,
   traceSequence,
   traceWords,
   upstreamNode,
   widget,
   widgetValue,
 } from "./shortskit_shared.js";
+import { DEFAULT_PARAMS, itemState } from "./shortskit_anim.js";
+import {
+  findWordIndex,
+  liveItem,
+  localResolve,
+  normalizeToken,
+  occurrenceOf,
+  parseTimeline,
+  serializeTimeline,
+  wordIndexAt,
+} from "./shortskit_timeline.js";
 
 const IN_ANIMS = ["pop", "slide", "drop", "fade", "none"];
 const IDLE_ANIMS = ["none", "float", "bob", "wiggle", "pulse", "orbit"];
 const OUT_ANIMS = ["fade", "shrink", "slide", "none"];
-const CANVAS_W = 180;
-const CANVAS_H = 320;
-const EDITOR_H = 560;
+const CANVAS_W = 190;
+const CANVAS_H = 338;
+const EDITOR_H = 610;
+const STILL_WIDTH = 360;
+const STRIP_STEP = 0.5;
+const STRIP_WIDTH = 180;
+const EXACT_DELAY_MS = 110;
+const MAX_CLIENT_STILLS = 120;
 
-export function serializeTimeline(items) {
-  if (!items.length) {
-    return "[]";
+let animSpecPromise = null;
+function loadAnimSpec() {
+  if (!animSpecPromise) {
+    animSpecPromise = getJson("/shortskit/anim_spec").then((data) => (data && data.params ? data.params : DEFAULT_PARAMS));
   }
-  return "[\n" + items.map((item) => "  " + JSON.stringify(item)).join(",\n") + "\n]";
+  return animSpecPromise;
 }
 
-export function parseTimeline(text) {
-  const raw = String(text ?? "").trim();
-  if (!raw) {
-    return [];
+function selectBox(values, value, onChange, title) {
+  const select = el("select", "font-size:11px;max-width:74px;background:#222;color:#ddd;border:1px solid #444;border-radius:4px;");
+  select.title = title;
+  for (const v of values) {
+    const option = el("option", "", v);
+    option.value = v;
+    select.appendChild(option);
   }
-  const data = JSON.parse(raw);
-  const list = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : null;
-  if (!list) {
-    throw new Error("timeline_json must be a JSON list");
-  }
-  return list.map((item) => ({ ...item }));
-}
-
-// Index of the nth occurrence (1-based) of a one- or multi-word reference ("billed#2" allowed).
-export function findWordIndex(words, ref, nth) {
-  let text = String(ref ?? "").trim();
-  let occurrence = Number(nth) || 1;
-  const m = text.match(/^(.*?)#(\d+)$/);
-  if (m) {
-    text = m[1];
-    occurrence = Number(m[2]) || 1;
-  }
-  const parts = text.split(/\s+/).map(normalizeToken).filter(Boolean);
-  if (!parts.length) {
-    return -1;
-  }
-  const tokens = words.map((w) => normalizeToken(w.word));
-  let hits = 0;
-  for (let i = 0; i + parts.length <= tokens.length; i += 1) {
-    if (parts.every((p, k) => tokens[i + k] === p)) {
-      hits += 1;
-      if (hits === occurrence) {
-        return i;
-      }
-    }
-  }
-  return -1;
-}
-
-export function occurrenceOf(words, index) {
-  const token = normalizeToken(words[index]?.word);
-  let count = 0;
-  for (let i = 0; i <= index; i += 1) {
-    if (normalizeToken(words[i].word) === token) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-function itemStart(item, words) {
-  if (item.start != null) {
-    return Number(item.start);
-  }
-  const i = findWordIndex(words, item.word, item.nth);
-  return i >= 0 ? Number(words[i].start) + Number(item.offset ?? -0.08) : null;
-}
-
-function itemEnd(item, words) {
-  if (item.end != null) {
-    return Number(item.end);
-  }
-  if (item.end_word) {
-    const i = findWordIndex(words, item.end_word, item.end_nth);
-    return i >= 0 ? Number(words[i].start) + Number(item.end_offset ?? 0) : null;
-  }
-  if (item.duration != null) {
-    const s = itemStart(item, words);
-    return s == null ? null : s + Number(item.duration);
-  }
-  return null;
+  select.value = value;
+  select.onchange = () => onChange(select.value);
+  select.onpointerdown = (event) => event.stopPropagation();
+  return select;
 }
 
 function setStartWord(item, words, index) {
@@ -132,37 +95,40 @@ function setEndWord(item, words, index) {
   }
 }
 
-function selectBox(values, value, onChange, title) {
-  const select = el("select", "font-size:11px;max-width:74px;background:#222;color:#ddd;border:1px solid #444;border-radius:4px;");
-  select.title = title;
-  for (const v of values) {
-    const option = el("option", "", v);
-    option.value = v;
-    select.appendChild(option);
-  }
-  select.value = value;
-  select.onchange = () => onChange(select.value);
-  select.onpointerdown = (event) => event.stopPropagation();
-  return select;
+function fmt(t) {
+  return `${Math.max(0, t).toFixed(2)} s`;
 }
 
 function setupIconsEditor(node) {
   const state = {
     items: [],
     words: [],
+    resolved: [],
+    params: DEFAULT_PARAMS,
+    previewNote: "",
     selected: -1,
-    pick: "start",
+    pick: null,
     icons: [],
     iconMap: new Map(),
     images: new Map(),
-    still: null,
-    stillKey: "",
     sequence: null,
+    seqKey: "",
+    info: null,
+    strip: null,
+    stills: new Map(),
+    exact: null,
+    t: 0,
+    playing: false,
     sourceKey: "",
     parseError: "",
     drag: null,
     pickerFor: -1,
+    writing: false,
   };
+  loadAnimSpec().then((params) => {
+    state.params = params;
+    draw();
+  });
 
   const timeline = widget(node, "timeline_json");
   hideWidget(timeline);
@@ -171,21 +137,36 @@ function setupIconsEditor(node) {
   const top = el("div", "display:flex;gap:6px;align-items:center;");
   const status = el("div", "flex:1;font-size:11px;opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;");
   const refreshBtn = el("button", "font-size:11px;padding:1px 6px;", "↻");
-  refreshBtn.title = "Reload words, still and icons";
+  refreshBtn.title = "Reload words, frames and icons";
   top.append(status, refreshBtn);
 
   const chips = el("div", "display:flex;flex-wrap:wrap;gap:3px;max-height:78px;overflow:auto;padding:2px;border-radius:6px;background:rgba(0,0,0,0.2);");
   const mid = el("div", "display:flex;gap:8px;align-items:flex-start;");
+  const left = el("div", `display:flex;flex-direction:column;gap:4px;width:${CANVAS_W}px;flex:none;`);
   const dpr = window.devicePixelRatio || 1;
-  const canvas = el("canvas", `width:${CANVAS_W}px;height:${CANVAS_H}px;border-radius:6px;background:#111;flex:none;touch-action:none;cursor:grab;`);
+  const canvas = el("canvas", `width:${CANVAS_W}px;height:${CANVAS_H}px;border-radius:6px;background:#111;touch-action:none;cursor:grab;`);
   canvas.width = Math.round(CANVAS_W * dpr);
   canvas.height = Math.round(CANVAS_H * dpr);
-  canvas.title = "Drag an icon to move it. Drag the square handle to resize the selected icon.";
-  const list = el("div", `flex:1;display:flex;flex-direction:column;gap:4px;max-height:${CANVAS_H}px;overflow:auto;`);
-  mid.append(canvas, list);
+  canvas.title = "Drag an icon to move it. Drag the yellow square to resize the selected icon.";
+  const timeRow = el("div", "display:flex;gap:4px;align-items:center;");
+  const playBtn = el("button", "font-size:11px;padding:0 6px;width:26px;", "▶");
+  playBtn.title = "Play / pause the preview (low-res frames while playing)";
+  const slider = el("input", "flex:1;min-width:0;");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = "1";
+  slider.step = "0.04";
+  slider.value = "0";
+  slider.title = "Scrub through the sequence";
+  timeRow.append(playBtn, slider);
+  const timeLabel = el("div", "font-size:11px;opacity:0.85;text-align:center;font-variant-numeric:tabular-nums;", "0.00 s");
+  left.append(canvas, timeRow, timeLabel);
+  const list = el("div", `flex:1;display:flex;flex-direction:column;gap:4px;max-height:${CANVAS_H + 40}px;overflow:auto;`);
+  mid.append(left, list);
 
   const footer = el("div", "display:flex;gap:8px;align-items:center;flex-wrap:wrap;");
   const addBtn = el("button", "font-size:11px;padding:2px 8px;", "+ add icon");
+  addBtn.title = "Add an icon on the word spoken at the slider time";
   const jsonToggle = el("label", "font-size:11px;opacity:0.8;display:flex;gap:4px;align-items:center;");
   const jsonBox = el("input");
   jsonBox.type = "checkbox";
@@ -210,7 +191,7 @@ function setupIconsEditor(node) {
     getMaxHeight: () => EDITOR_H,
     getHeight: () => EDITOR_H,
   });
-  for (const item of [wrap, canvas, list, chips, picker]) {
+  for (const item of [wrap, canvas, list, chips, picker, slider]) {
     item.addEventListener("pointerdown", (event) => event.stopPropagation());
     item.addEventListener("wheel", (event) => event.stopPropagation(), { passive: true });
   }
@@ -234,21 +215,53 @@ function setupIconsEditor(node) {
     state.writing = true;
     setWidgetValue(node, "timeline_json", serializeTimeline(state.items));
     state.writing = false;
+    requestPreview();
     renderAll();
   }
 
-  // ---- data loading --------------------------------------------------------
+  // ---- resolved timings (same as the render) ----------------------------------
 
-  function referenceWidth() {
-    return upstreamNode(node, "images") ? 1080 : Number(widgetValue(node, "width", 1080)) || 1080;
+  let previewTimer = null;
+  let previewSeq = 0;
+  function requestPreview(immediate = false) {
+    // Local resolution right away so the canvas never lags, then the server's exact one.
+    state.resolved = localResolve(state.items, state.words, clipEnd());
+    draw();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(async () => {
+      const ticket = ++previewSeq;
+      const data = await postJson("/shortskit/icons_preview", {
+        timeline: serializeTimeline(state.items),
+        words: state.words.length ? { words: state.words } : null,
+        clip_end: clipEnd(),
+      });
+      if (ticket !== previewSeq) {
+        return;
+      }
+      if (Array.isArray(data.items) && !data.error) {
+        state.resolved = data.items;
+        state.previewNote = (data.warnings || []).join(" ");
+      } else {
+        state.previewNote = data.error ? `Preview: ${data.error}` : "";
+      }
+      renderRows();
+      draw();
+    }, immediate ? 0 : 160);
   }
+
+  function clipEnd() {
+    return state.info?.duration || null;
+  }
+
+  function resolvedFor(src) {
+    return state.resolved.filter((r) => r.src === src);
+  }
+
+  // ---- words ----------------------------------------------------------------
 
   async function loadWords(force = false) {
     const source = traceWords(node);
     const key = JSON.stringify(source?.params || null);
-    state.sequence = traceSequence(node) || (source?.kind === "sequence"
-      ? { episode: source.params.episode, sequence: source.params.sequence, take: source.params.take }
-      : null);
     if (!force && key === state.sourceKey) {
       return;
     }
@@ -256,8 +269,9 @@ function setupIconsEditor(node) {
     if (!source) {
       state.words = inlineWords();
       status.textContent = state.words.length
-        ? `${state.words.length} words from words_json`
+        ? `${state.words.length} words from words_json (connect Load Sequence for frames)`
         : "Connect words (Load Sequence / Load Words) to pick words.";
+      requestPreview();
       renderAll();
       return;
     }
@@ -265,6 +279,7 @@ function setupIconsEditor(node) {
     state.words = Array.isArray(data.words) ? data.words : [];
     const where = source.kind === "sequence" ? `${source.params.episode}/${source.params.sequence}` : source.params.file;
     status.textContent = data.error ? data.error : `${where} · ${state.words.length} words`;
+    requestPreview();
     renderAll();
   }
 
@@ -280,6 +295,8 @@ function setupIconsEditor(node) {
       return [];
     }
   }
+
+  // ---- icons ----------------------------------------------------------------
 
   async function loadIcons() {
     const data = await getJson("/shortskit/icons", { dir: widgetValue(node, "icon_dir", "auto") || "auto" });
@@ -305,63 +322,239 @@ function setupIconsEditor(node) {
     return img;
   }
 
-  function previewTime() {
-    const item = state.items[state.selected];
-    const t = item ? itemStart(item, state.words) : null;
-    return t == null ? 0 : Math.max(0, t + 0.4);
+  // ---- sequence frames -------------------------------------------------------
+
+  function fps() {
+    return state.info?.fps || 25;
   }
 
-  function loadStill() {
-    if (!state.sequence) {
-      state.still = null;
+  function frameKey(t) {
+    return Math.round(t * fps());
+  }
+
+  async function checkSequence(force = false) {
+    const seq = traceSequence(node);
+    const key = JSON.stringify(seq);
+    if (!force && key === state.seqKey) {
       return;
     }
-    const url = stillUrl(state.sequence, previewTime());
-    if (url === state.stillKey) {
+    state.seqKey = key;
+    state.sequence = seq;
+    state.info = null;
+    state.strip = null;
+    state.exact = null;
+    state.stills = new Map();
+    if (!seq) {
+      updateSlider();
+      draw();
       return;
     }
-    state.stillKey = url;
+    const info = await getJson("/shortskit/sequence_info", seq);
+    if (key !== state.seqKey) {
+      return;
+    }
+    if (info.error) {
+      state.info = { error: info.error };
+      draw();
+      return;
+    }
+    state.info = info;
+    updateSlider();
+    requestPreview();
+    requestExact();
+    draw();
+    const layout = await getJson("/shortskit/strip", { ...seq, step: STRIP_STEP, width: STRIP_WIDTH });
+    if (key !== state.seqKey || layout.error) {
+      return;
+    }
     const img = new Image();
     img.onload = () => {
-      if (state.stillKey === url) {
-        state.still = img;
+      if (key === state.seqKey) {
+        state.strip = { layout, img };
         draw();
       }
     };
-    img.onerror = () => {
-      if (state.stillKey === url) {
-        state.still = null;
+    img.src = stripUrl(seq, STRIP_STEP, STRIP_WIDTH, true);
+  }
+
+  let exactTimer = null;
+  function requestExact() {
+    clearTimeout(exactTimer);
+    if (!state.sequence || !state.info || state.info.error || state.playing) {
+      return;
+    }
+    exactTimer = setTimeout(() => loadExact(state.t), EXACT_DELAY_MS);
+  }
+
+  function loadExact(t) {
+    const key = frameKey(t);
+    const cached = state.stills.get(key);
+    if (cached) {
+      if (cached.complete && cached.naturalWidth) {
+        state.exact = { key, img: cached };
+        draw();
+      }
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (frameKey(state.t) === key) {
+        state.exact = { key, img };
         draw();
       }
     };
-    img.src = url;
+    img.src = stillUrl(state.sequence, key / fps(), STILL_WIDTH);
+    state.stills.set(key, img);
+    if (state.stills.size > MAX_CLIENT_STILLS) {
+      state.stills.delete(state.stills.keys().next().value);
+    }
+  }
+
+  // ---- time ------------------------------------------------------------------
+
+  function duration() {
+    if (state.info?.duration) {
+      return state.info.duration;
+    }
+    const last = state.words[state.words.length - 1];
+    return last ? Number(last.end || last.start) + 0.5 : 10;
+  }
+
+  function updateSlider() {
+    slider.max = String(duration());
+    slider.step = String(1 / fps());
+    slider.value = String(state.t);
+    timeLabel.textContent = `${fmt(state.t)} / ${fmt(duration())}`;
+  }
+
+  function setTime(t, { exact = true } = {}) {
+    const maxT = Math.max(0, duration() - 1 / fps());
+    state.t = Math.min(Math.max(0, Number(t) || 0), maxT);
+    updateSlider();
+    renderChips();
+    draw();
+    if (exact) {
+      requestExact();
+    }
+  }
+
+  function jumpToItem(index) {
+    const rs = resolvedFor(index);
+    const item = state.items[index];
+    let t = rs.length ? Math.min(...rs.map((r) => r.start)) : null;
+    if (t == null && item) {
+      const wi = findWordIndex(state.words, item.word, item.nth);
+      t = item.start != null ? Number(item.start) : wi >= 0 ? Number(state.words[wi].start) : null;
+    }
+    if (t != null) {
+      const inDur = Number(item?.in_dur ?? 0.35);
+      const end = rs.length ? Math.max(...rs.map((r) => r.end)) : t + 1;
+      setTime(Math.min(t + inDur + 0.04, Math.max(t, end - 0.05)));
+    }
+  }
+
+  let lastFrame = 0;
+  function tick(now) {
+    if (!state.playing) {
+      return;
+    }
+    const dt = lastFrame ? (now - lastFrame) / 1000 : 0;
+    lastFrame = now;
+    let t = state.t + dt;
+    if (t >= duration() - 1 / fps()) {
+      t = 0;
+    }
+    setTime(t, { exact: false });
+    requestAnimationFrame(tick);
+  }
+
+  function setPlaying(on) {
+    state.playing = on;
+    playBtn.textContent = on ? "❚❚" : "▶";
+    lastFrame = 0;
+    if (on) {
+      requestAnimationFrame(tick);
+    } else {
+      requestExact();
+    }
   }
 
   // ---- drawing -------------------------------------------------------------
 
-  function layout() {
-    const w = canvas.width;
-    const h = canvas.height;
-    const frameW = state.still?.naturalWidth || 1080;
-    const frameH = state.still?.naturalHeight || 1920;
-    const scale = Math.min(w / frameW, h / frameH);
-    const fw = frameW * scale;
-    const fh = frameH * scale;
-    return { ox: (w - fw) / 2, oy: (h - fh) / 2, fw, fh, px: fw / referenceWidth() };
+  function refSize() {
+    if (state.info?.width) {
+      return { w: state.info.width, h: state.info.height };
+    }
+    if (upstreamNode(node, "images")) {
+      return { w: 1080, h: 1920 };
+    }
+    return { w: Number(widgetValue(node, "width", 1080)) || 1080, h: Number(widgetValue(node, "height", 1920)) || 1920 };
   }
 
-  function copies(item, lay) {
-    const count = Math.max(1, Number(item.count) || 1);
-    const spacing = Number(item.spacing ?? 22);
-    const size = (Number(item.size) || 180) * lay.px;
+  function layout() {
+    const ref = refSize();
+    const scale = Math.min(canvas.width / ref.w, canvas.height / ref.h);
+    const fw = ref.w * scale;
+    const fh = ref.h * scale;
+    return { ox: (canvas.width - fw) / 2, oy: (canvas.height - fh) / 2, fw, fh, k: scale, ref };
+  }
+
+  function drawBackground(ctx, lay) {
+    ctx.fillStyle = "#1e1e1e";
+    ctx.fillRect(lay.ox, lay.oy, lay.fw, lay.fh);
+    const key = frameKey(state.t);
+    if (state.exact && state.exact.key === key) {
+      ctx.drawImage(state.exact.img, lay.ox, lay.oy, lay.fw, lay.fh);
+      return true;
+    }
+    if (state.strip) {
+      const L = state.strip.layout;
+      const i = Math.max(0, Math.min(L.count - 1, Math.round(state.t / L.step)));
+      const sx = (i % L.cols) * L.tile_w;
+      const sy = Math.floor(i / L.cols) * L.tile_h;
+      ctx.drawImage(state.strip.img, sx, sy, L.tile_w, L.tile_h, lay.ox, lay.oy, lay.fw, lay.fh);
+      return true;
+    }
+    return false;
+  }
+
+  function centeredText(ctx, lines, y0, color = "#bbb") {
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    lines.forEach((line, i) => {
+      ctx.font = `${(i === 0 ? 12 : 10) * dpr}px sans-serif`;
+      ctx.fillText(line, canvas.width / 2, y0 + i * 16 * dpr);
+    });
+  }
+
+  function drawIcon(ctx, lay, item, st, ghost) {
+    const img = iconImage(item.icon);
+    const w = item.size * lay.k * st.scale;
+    ctx.save();
+    ctx.globalAlpha = ghost ? 0.28 : st.alpha;
+    ctx.translate(lay.ox + st.cx * lay.k, lay.oy + st.cy * lay.k);
+    ctx.rotate((-st.rotation * Math.PI) / 180);
+    if (img && img.complete && img.naturalWidth) {
+      const h = w * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    } else {
+      ctx.fillStyle = "#c33";
+      ctx.fillRect(-w / 2, -w / 2, w, w);
+    }
+    ctx.restore();
+  }
+
+  // Drawn boxes (canvas px) of the copies of entry `src` at the current time, for hit tests.
+  function boxesAt(src) {
+    const lay = layout();
     const out = [];
-    for (let k = 0; k < count; k += 1) {
-      const dx = (k - (count - 1) / 2) * spacing;
-      out.push({
-        cx: lay.ox + ((Number(item.x ?? 50) + dx) / 100) * lay.fw,
-        cy: lay.oy + (Number(item.y ?? 30) / 100) * lay.fh,
-        size,
-      });
+    for (const r of resolvedFor(src)) {
+      const item = liveItem(r, state.items[src]);
+      const st = itemState(item, state.t, lay.ref.w, lay.ref.h, state.params);
+      const visible = !!st;
+      const s = st || { cx: (item.x / 100) * lay.ref.w, cy: (item.y / 100) * lay.ref.h, scale: 1 };
+      const half = (item.size * lay.k * Math.max(0.3, s.scale)) / 2;
+      out.push({ cx: lay.ox + s.cx * lay.k, cy: lay.oy + s.cy * lay.k, half, visible });
     }
     return out;
   }
@@ -370,50 +563,51 @@ function setupIconsEditor(node) {
     const ctx = canvas.getContext("2d");
     const lay = layout();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (state.still) {
-      ctx.drawImage(state.still, lay.ox, lay.oy, lay.fw, lay.fh);
-    } else {
-      ctx.fillStyle = "#262626";
+    const hasFrame = drawBackground(ctx, lay);
+    if (!state.sequence) {
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
       ctx.fillRect(lay.ox, lay.oy, lay.fw, lay.fh);
-      ctx.fillStyle = "#777";
-      ctx.font = `${11 * dpr}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(state.sequence ? "loading still..." : "no Load Sequence upstream", canvas.width / 2, canvas.height / 2);
+      centeredText(ctx, ["Connect Load Sequence", "to see frames", "(its images or words → this node)"],
+        canvas.height / 2 - 20 * dpr, "#ffd27a");
+    } else if (state.info?.error) {
+      centeredText(ctx, ["Cannot read the sequence", String(state.info.error).slice(0, 40)], canvas.height / 2, "#ff8a80");
+    } else if (!hasFrame) {
+      centeredText(ctx, ["loading frame..."], canvas.height / 2);
     }
-    const t = previewTime();
-    state.items.forEach((item, index) => {
-      const s = itemStart(item, state.words);
-      const e = itemEnd(item, state.words);
-      const active = s == null || (t >= s && (e == null || t <= e));
-      const img = iconImage(item.icon);
-      for (const c of copies(item, lay)) {
-        ctx.globalAlpha = index === state.selected ? 1 : active ? 0.9 : 0.35;
-        if (img && img.complete && img.naturalWidth) {
-          const h = c.size * (img.naturalHeight / img.naturalWidth);
-          ctx.drawImage(img, c.cx - c.size / 2, c.cy - h / 2, c.size, h);
-        } else {
-          ctx.fillStyle = "#c33";
-          ctx.fillRect(c.cx - c.size / 2, c.cy - c.size / 2, c.size, c.size);
-        }
+    // Icons on screen at t, in render order (sorted by start, like the node).
+    for (const r of state.resolved) {
+      const item = liveItem(r, state.items[r.src]);
+      const st = itemState(item, state.t, lay.ref.w, lay.ref.h, state.params);
+      if (st) {
+        drawIcon(ctx, lay, item, st, false);
+      } else if (r.src === state.selected) {
+        const base = { cx: (item.x / 100) * lay.ref.w, cy: (item.y / 100) * lay.ref.h, scale: 1, rotation: 0, alpha: 1 };
+        drawIcon(ctx, lay, item, base, true);
       }
-      ctx.globalAlpha = 1;
-      if (index === state.selected) {
-        const c = copies(item, lay)[0];
-        const all = copies(item, lay);
-        const left = Math.min(...all.map((p) => p.cx)) - c.size / 2;
-        const right = Math.max(...all.map((p) => p.cx)) + c.size / 2;
-        ctx.strokeStyle = "#ffd400";
+    }
+    state.handle = null;
+    if (state.selected >= 0) {
+      const boxes = boxesAt(state.selected);
+      if (boxes.length) {
+        const l = Math.min(...boxes.map((b) => b.cx - b.half));
+        const rgt = Math.max(...boxes.map((b) => b.cx + b.half));
+        const t = Math.min(...boxes.map((b) => b.cy - b.half));
+        const btm = Math.max(...boxes.map((b) => b.cy + b.half));
+        ctx.strokeStyle = boxes.some((b) => b.visible) ? "#ffd400" : "rgba(255,212,0,0.5)";
         ctx.setLineDash([4 * dpr, 3 * dpr]);
         ctx.lineWidth = 1.5 * dpr;
-        ctx.strokeRect(left, c.cy - c.size / 2, right - left, c.size);
+        ctx.strokeRect(l, t, rgt - l, btm - t);
         ctx.setLineDash([]);
-        const hx = right;
-        const hy = c.cy + c.size / 2;
         ctx.fillStyle = "#ffd400";
-        ctx.fillRect(hx - 5 * dpr, hy - 5 * dpr, 10 * dpr, 10 * dpr);
-        state.handle = { x: hx, y: hy };
+        ctx.fillRect(rgt - 5 * dpr, btm - 5 * dpr, 10 * dpr, 10 * dpr);
+        state.handle = { x: rgt, y: btm };
+        if (!boxes.some((b) => b.visible)) {
+          ctx.font = `${10 * dpr}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillText("not on screen at this time", (l + rgt) / 2, Math.min(canvas.height - 6 * dpr, btm + 14 * dpr));
+        }
       }
-    });
+    }
   }
 
   // ---- pointer on the canvas -----------------------------------------------
@@ -427,12 +621,14 @@ function setupIconsEditor(node) {
   }
 
   function hitItem(p) {
-    const lay = layout();
-    for (let index = state.items.length - 1; index >= 0; index -= 1) {
-      for (const c of copies(state.items[index], lay)) {
-        if (Math.abs(p.x - c.cx) <= c.size / 2 && Math.abs(p.y - c.cy) <= c.size / 2) {
-          return index;
-        }
+    // Selected entry first (also when it is off screen and drawn as a ghost), then visible icons on top.
+    if (state.selected >= 0 && boxesAt(state.selected).some((b) => Math.abs(p.x - b.cx) <= b.half && Math.abs(p.y - b.cy) <= b.half)) {
+      return state.selected;
+    }
+    for (let i = state.resolved.length - 1; i >= 0; i -= 1) {
+      const src = state.resolved[i].src;
+      if (boxesAt(src).some((b) => b.visible && Math.abs(p.x - b.cx) <= b.half && Math.abs(p.y - b.cy) <= b.half)) {
+        return src;
       }
     }
     return -1;
@@ -442,17 +638,23 @@ function setupIconsEditor(node) {
     const p = pointer(event);
     const h = state.handle;
     if (state.selected >= 0 && h && Math.abs(p.x - h.x) < 9 * dpr && Math.abs(p.y - h.y) < 9 * dpr) {
-      state.drag = { mode: "size", index: state.selected };
+      const item = state.items[state.selected];
+      state.drag = { mode: "size", index: state.selected, y0: p.y, x0: p.x, size0: Number(item.size ?? 180) };
     } else {
       const index = hitItem(p);
       if (index < 0) {
         return;
       }
       if (index !== state.selected) {
-        select(index);
+        state.selected = index;
+        state.pick = null;
+        renderAll();
       }
       const item = state.items[index];
       state.drag = { mode: "move", index, x0: p.x, y0: p.y, ix: Number(item.x ?? 50), iy: Number(item.y ?? 30) };
+    }
+    if (state.playing) {
+      setPlaying(false);
     }
     canvas.setPointerCapture(event.pointerId);
     canvas.style.cursor = "grabbing";
@@ -473,11 +675,9 @@ function setupIconsEditor(node) {
       item.x = Math.round((state.drag.ix + ((p.x - state.drag.x0) / lay.fw) * 100) * 2) / 2;
       item.y = Math.round((state.drag.iy + ((p.y - state.drag.y0) / lay.fh) * 100) * 2) / 2;
     } else {
-      const c = copies(item, lay);
-      const right = Math.max(...c.map((q) => q.cx));
-      const center = c[0].cy;
-      const half = Math.max(Math.abs(p.x - right) + c[0].size / 2, Math.abs(p.y - center)) / 2 + c[0].size / 4;
-      item.size = Math.max(16, Math.round((half * 2) / lay.px / 2) * 2);
+      // Diagonal drag: grow by the larger of the x / y movement, in reference px.
+      const delta = Math.max(p.x - state.drag.x0, p.y - state.drag.y0) / lay.k;
+      item.size = Math.max(16, Math.round((state.drag.size0 + delta * 2) / 2) * 2);
     }
     draw();
   });
@@ -500,12 +700,6 @@ function setupIconsEditor(node) {
 
   // ---- chips, rows, picker -------------------------------------------------
 
-  function select(index) {
-    state.selected = index;
-    state.pick = "start";
-    renderAll();
-  }
-
   function renderChips() {
     chips.textContent = "";
     if (!state.words.length) {
@@ -515,10 +709,11 @@ function setupIconsEditor(node) {
     const item = state.items[state.selected];
     const si = item ? findWordIndex(state.words, item.word, item.nth) : -1;
     const ei = item?.end_word ? findWordIndex(state.words, item.end_word, item.end_nth) : -1;
+    const now = wordIndexAt(state.words, state.t);
     state.words.forEach((w, index) => {
       const chip = el("button", "font-size:11px;padding:1px 5px;border-radius:10px;border:1px solid #555;background:#2a2a2a;color:#ddd;cursor:pointer;");
       chip.textContent = w.word;
-      chip.title = `${Number(w.start).toFixed(2)} s`;
+      chip.title = `${Number(w.start).toFixed(2)} s · click: jump here · double-click: add an icon on this word`;
       if (index === si) {
         chip.style.borderColor = "#4caf50";
         chip.style.background = "#24452a";
@@ -528,33 +723,51 @@ function setupIconsEditor(node) {
       } else if (si >= 0 && index > si && (ei < 0 || index < ei)) {
         chip.style.background = "#333a2a";
       }
+      if (index === now) {
+        chip.style.boxShadow = "0 0 0 2px #4aa3ff";
+        chip.style.color = "#fff";
+      }
       chip.onclick = () => chipClicked(index);
+      chip.ondblclick = () => addItemAt(index);
       chips.appendChild(chip);
     });
   }
 
   function chipClicked(index) {
-    let item = state.items[state.selected];
-    if (!item) {
-      item = newItem();
-      state.items.push(item);
-      state.selected = state.items.length - 1;
-      state.pick = "start";
+    const item = state.items[state.selected];
+    if (item && state.pick) {
+      if (state.pick === "start") {
+        setStartWord(item, state.words, index);
+      } else {
+        setEndWord(item, state.words, index);
+      }
+      state.pick = null;
+      commit();
+      if (item.word && state.pick === null) {
+        setTime(Number(state.words[index].start) + (findWordIndex(state.words, item.word, item.nth) === index ? 0.4 : 0));
+      }
+      return;
     }
-    if (state.pick === "start") {
-      setStartWord(item, state.words, index);
-      state.pick = "end";
-    } else {
-      setEndWord(item, state.words, index);
-      state.pick = "start";
-    }
-    state.stillKey = "";
-    commit();
+    setTime(Number(state.words[index].start) + 0.01);
   }
 
   function newItem() {
     const first = state.icons[0]?.name || "fa-server-plate";
-    return { icon: first, start: 0, x: 50, y: 35, size: 180, in: "pop", idle: "float", out: "fade" };
+    return { icon: first, start: Number(state.t.toFixed(2)), x: 50, y: 35, size: 180, in: "pop", idle: "float", out: "fade" };
+  }
+
+  function addItemAt(wordIndex) {
+    const item = newItem();
+    if (wordIndex >= 0 && state.words[wordIndex]) {
+      setStartWord(item, state.words, wordIndex);
+    }
+    state.items.push(item);
+    state.selected = state.items.length - 1;
+    state.pick = "end";
+    commit();
+    if (wordIndex >= 0) {
+      setTime(Number(state.words[wordIndex].start) + 0.4);
+    }
   }
 
   function wordLabel(item, which) {
@@ -582,17 +795,23 @@ function setupIconsEditor(node) {
       return;
     }
     if (!state.items.length) {
-      list.appendChild(el("div", "opacity:0.7;font-size:11px;", "No icons yet. Click a word, or + add icon."));
+      list.appendChild(el("div", "opacity:0.7;font-size:11px;", "No icons yet. Double-click a word, or + add icon."));
     }
     state.items.forEach((item, index) => {
+      const rs = resolvedFor(index);
+      const visible = rs.some((r) => state.t >= r.start && state.t <= r.end);
       const row = el(
         "div",
         "display:flex;flex-direction:column;gap:3px;padding:4px;border-radius:6px;cursor:pointer;" +
-          (index === state.selected ? "background:#3a3520;outline:1px solid #ffd400;" : "background:#242424;"),
+          (index === state.selected ? "background:#3a3520;outline:1px solid #ffd400;" : "background:#242424;") +
+          (visible || index === state.selected ? "" : "opacity:0.6;"),
       );
       row.onclick = () => {
         if (index !== state.selected) {
-          select(index);
+          state.selected = index;
+          state.pick = null;
+          renderAll();
+          jumpToItem(index);
         }
       };
       const line1 = el("div", "display:flex;gap:4px;align-items:center;");
@@ -616,6 +835,13 @@ function setupIconsEditor(node) {
         name.style.color = "#ff8a80";
         name.title = "Icon not found in the icon folder";
       }
+      if (rs.length) {
+        const span = el("div", "font-size:10px;opacity:0.7;white-space:nowrap;",
+          `${Math.min(...rs.map((r) => r.start)).toFixed(2)}–${Math.max(...rs.map((r) => r.end)).toFixed(2)}s`);
+        line1.append(thumb, name, span);
+      } else {
+        line1.append(thumb, name);
+      }
       const del = el("button", "font-size:11px;padding:0 5px;", "✕");
       del.title = "Remove this icon";
       del.onclick = (event) => {
@@ -624,7 +850,7 @@ function setupIconsEditor(node) {
         state.selected = Math.min(state.selected, state.items.length - 1);
         commit();
       };
-      line1.append(thumb, name, del);
+      line1.append(del);
 
       const line2 = el("div", "display:flex;gap:4px;align-items:center;font-size:11px;");
       for (const which of ["start", "end"]) {
@@ -638,12 +864,12 @@ function setupIconsEditor(node) {
         );
         b.title = which === "start" ? "Click, then click the word where it appears" : "Click, then click the word where it leaves";
         if (index === state.selected && state.pick === which) {
-          b.style.outline = "1px solid #ffd400";
+          b.style.outline = "2px solid #ffd400";
         }
         b.onclick = (event) => {
           event.stopPropagation();
           state.selected = index;
-          state.pick = which;
+          state.pick = state.pick === which ? null : which;
           renderAll();
         };
         line2.appendChild(b);
@@ -671,6 +897,9 @@ function setupIconsEditor(node) {
       row.append(line1, line2, line3);
       list.appendChild(row);
     });
+    if (state.previewNote) {
+      list.appendChild(el("div", "font-size:10px;color:#ffcc66;", `⚠ ${state.previewNote}`));
+    }
   }
 
   function openPicker(index) {
@@ -718,29 +947,32 @@ function setupIconsEditor(node) {
     renderChips();
     renderRows();
     const item = state.items[state.selected];
-    {
-      hint.textContent = item
-        ? state.pick === "start"
-          ? "Click the word where this icon appears."
-          : "Click the word where it leaves (or keep 'clip end')."
-        : "Click a word to add an icon there.";
+    if (!state.sequence) {
+      hint.textContent = "Connect Load Sequence to this node to see the video frames.";
+    } else if (item && state.pick === "start") {
+      hint.textContent = "Click the word where this icon appears.";
+    } else if (item && state.pick === "end") {
+      hint.textContent = "Click the word where it leaves (or keep 'clip end').";
+    } else {
+      hint.textContent = "Scrub the slider; click a word to jump there; double-click a word to add an icon.";
     }
-    loadStill();
     draw();
   }
 
   // ---- wiring --------------------------------------------------------------
 
-  addBtn.onclick = () => {
-    state.items.push(newItem());
-    state.selected = state.items.length - 1;
-    state.pick = "start";
-    commit();
-  };
+  slider.addEventListener("input", () => {
+    if (state.playing) {
+      setPlaying(false);
+    }
+    setTime(Number(slider.value));
+  });
+  playBtn.onclick = () => setPlaying(!state.playing);
+  addBtn.onclick = () => addItemAt(wordIndexAt(state.words, state.t));
   refreshBtn.onclick = () => {
-    state.stillKey = "";
     loadWords(true);
     loadIcons();
+    checkSequence(true);
   };
   jsonBox.onchange = () => {
     if (jsonBox.checked) {
@@ -755,6 +987,7 @@ function setupIconsEditor(node) {
     chainCallback(timeline, "callback", () => {
       if (!state.writing) {
         readTimeline();
+        requestPreview();
         renderAll();
       }
     });
@@ -763,10 +996,15 @@ function setupIconsEditor(node) {
   if (iconDir) {
     chainCallback(iconDir, "callback", () => loadIcons());
   }
-  chainCallback(node, "onConnectionsChange", () => setTimeout(() => loadWords(false), 50));
+  chainCallback(node, "onConnectionsChange", () => setTimeout(() => {
+    loadWords(false);
+    checkSequence(false);
+    renderAll();
+  }, 50));
   chainCallback(node, "onConfigure", () => setTimeout(() => {
     readTimeline();
     loadWords(true);
+    checkSequence(true);
     renderAll();
   }, 50));
   node._shortskitPoll = setInterval(() => {
@@ -775,18 +1013,23 @@ function setupIconsEditor(node) {
       return;
     }
     loadWords(false);
-    loadStill();
+    checkSequence(false);
   }, 1500);
-  chainCallback(node, "onRemoved", () => clearInterval(node._shortskitPoll));
+  chainCallback(node, "onRemoved", () => {
+    clearInterval(node._shortskitPoll);
+    state.playing = false;
+  });
 
-  if (!node.size || node.size[0] < 460) {
-    node.setSize?.([Math.max(node.size?.[0] || 0, 480), Math.max(node.size?.[1] || 0, EDITOR_H + 260)]);
+  if (!node.size || node.size[0] < 480) {
+    node.setSize?.([Math.max(node.size?.[0] || 0, 500), Math.max(node.size?.[1] || 0, EDITOR_H + 260)]);
   }
   readTimeline();
   setTimeout(() => {
     loadIcons();
     loadWords(true);
+    checkSequence(true);
   }, 80);
+  updateSlider();
   renderAll();
 }
 

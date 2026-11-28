@@ -8,7 +8,7 @@ from typing import Any, Optional
 from ..common import sequences as seqs
 from ..common.config import ShortsKitConfig, load_config
 from ..common.fix_words import fix_words
-from ..common.video import still_jpeg
+from ..common.video import BytesLRU, clamp_width, frame_time, probe_cached, still_jpeg, strip_jpeg
 from ..common.words_type import load_words_file, shift_words, transcript
 
 ICON_EXTENSIONS = (".png", ".webp", ".jpg", ".jpeg")
@@ -127,7 +127,79 @@ def words_payload(cfg: ShortsKitConfig, *, episode: str = "", sequence: str = ""
 
 # ---- stills ----------------------------------------------------------------
 
+STILL_CACHE = BytesLRU()
+
+
+def _video(cfg: ShortsKitConfig, episode: str, sequence: str, take: str):
+    _, chosen, video = seqs.resolve(cfg, episode, sequence, take or seqs.LATEST)
+    return chosen, video
+
+
+def sequence_info(cfg: ShortsKitConfig, episode: str, sequence: str, take: str = seqs.LATEST) -> dict:
+    chosen, video = _video(cfg, episode, sequence, take)
+    info = probe_cached(video)
+    return {"take": chosen, "duration": info.duration, "fps": info.fps, "width": info.width,
+            "height": info.height, "video": video.name}
+
+
 def still_for(cfg: ShortsKitConfig, episode: str, sequence: str, take: str = seqs.LATEST,
-              seconds: float = 0.0) -> Path:
-    _, _, video = seqs.resolve(cfg, episode, sequence, take or seqs.LATEST)
-    return still_jpeg(video, float(seconds or 0.0), cfg.temp_dir / "shortskit_stills")
+              seconds: float = 0.0, width: Any = 360) -> Path:
+    """Disk-cached JPEG of the frame at `seconds` (snapped to its frame)."""
+    _, video = _video(cfg, episode, sequence, take)
+    t = frame_time(probe_cached(video), seconds)
+    return still_jpeg(video, t, cfg.temp_dir / "shortskit_stills", width=clamp_width(width))
+
+
+def still_bytes(cfg: ShortsKitConfig, episode: str, sequence: str, take: str = seqs.LATEST,
+                seconds: float = 0.0, width: Any = 360) -> tuple[bytes, float]:
+    """Frame JPEG bytes from the memory LRU, falling back to the disk cache / ffmpeg."""
+    _, video = _video(cfg, episode, sequence, take)
+    t = frame_time(probe_cached(video), seconds)
+    w = clamp_width(width)
+    key = f"{video.resolve()}|{video.stat().st_mtime_ns}|{t:.4f}|{w}"
+    data = STILL_CACHE.get(key)
+    if data is None:
+        data = still_jpeg(video, t, cfg.temp_dir / "shortskit_stills", width=w).read_bytes()
+        STILL_CACHE.put(key, data)
+    return data, t
+
+
+def strip_for(cfg: ShortsKitConfig, episode: str, sequence: str, take: str = seqs.LATEST,
+              step: Any = 0.5, width: Any = 180) -> tuple[Path, dict]:
+    """Low-res sprite sheet of the sequence (one frame every `step` s) and its layout."""
+    chosen, video = _video(cfg, episode, sequence, take)
+    try:
+        step_value = float(step or 0.5)
+    except (TypeError, ValueError):
+        step_value = 0.5
+    path, layout = strip_jpeg(video, probe_cached(video), cfg.temp_dir / "shortskit_stills",
+                              step=step_value, width=clamp_width(width, 180))
+    layout["take"] = chosen
+    return path, layout
+
+
+# ---- icons preview -------------------------------------------------------------
+
+def anim_spec() -> dict:
+    """Animation table shared by the Python render and the JS preview."""
+    from ..motion.icons import ANIM_PARAMS, IDLE_ANIMS, IN_ANIMS, OUT_ANIMS
+
+    return {"params": ANIM_PARAMS, "in": IN_ANIMS, "idle": IDLE_ANIMS, "out": OUT_ANIMS}
+
+
+def icons_preview(timeline: Any, words: Any = None, clip_end: Any = None) -> dict:
+    """Resolve a timeline exactly like Animated Icons does (word times, count rows, phases)."""
+    import json
+
+    from ..motion.icons import item_to_dict, parse_timeline
+
+    warnings: list[str] = []
+    try:
+        data = json.loads(timeline) if isinstance(timeline, str) and timeline.strip() else timeline
+        if not data:
+            data = []
+        end = float(clip_end) if clip_end not in (None, "") else None
+        items = parse_timeline(data, words_source=words or None, clip_end=end, warnings=warnings)
+    except Exception as exc:  # shown in the editor, never raised to the server
+        return {"items": [], "warnings": warnings, "error": str(exc)}
+    return {"items": [item_to_dict(it) for it in items], "warnings": warnings, "error": ""}

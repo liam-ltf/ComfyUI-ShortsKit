@@ -47,6 +47,8 @@ class IconItem:
     rotation: float = 0.0
     phase: float = 0.0
     extra: dict = field(default_factory=dict)
+    src: int = -1            # index of the timeline entry this item comes from
+    dx: float = 0.0          # x offset (%) of this copy from the entry's x (count rows)
 
 
 def _time(spec: dict, key_time: str, key_word: str, words: list[dict],
@@ -110,7 +112,7 @@ def parse_timeline(timeline: Any, words_source: Any = None, clip_end: Optional[f
                 out_dur=float(spec.get("out_dur", 0.3)), from_dir=spec.get("from", "left"),
                 to_dir=spec.get("to", spec.get("from", "left") if anim_out == "slide" else "right"),
                 idle_amp=float(spec.get("idle_amp", 1.0)), rotation=float(spec.get("rotation", 0.0)),
-                phase=float(spec.get("phase", (len(items)) * 1.3)), extra=spec))
+                phase=float(spec.get("phase", (len(items)) * 1.3)), extra=spec, src=idx, dx=dx))
     items.sort(key=lambda it: it.start)
     return items
 
@@ -145,56 +147,98 @@ class SpriteCache:
         return self._c[key], 1.0
 
 
+# Every number used by item_state. The editor preview fetches this table (/shortskit/anim_spec)
+# and runs the same formulas in JS (web/js/shortskit_anim.js), so the preview matches the render.
+ANIM_PARAMS: dict[str, Any] = {
+    "ramp_easing": "ease_in_out",
+    "in": {
+        "pop": {"scale_easing": "ease_out_back", "alpha_rate": 3.0},
+        "slide": {"easing": "ease_out_cubic", "distance": 2.5},
+        "drop": {"easing": "ease_out_bounce"},
+        "fade": {},
+        "none": {},
+    },
+    "idle": {
+        "none": {},
+        "float": {"y_amp": 0.010, "y_period": 2.6, "x_amp": 0.006, "x_period": 3.7,
+                  "rot_amp": 2.0, "rot_period": 3.1},
+        "bob": {"amp": 0.014, "half_period": 0.55},
+        "wiggle": {"rot_amp": 7.0, "period": 0.42},
+        "pulse": {"amp": 0.07, "period": 0.8},
+        "orbit": {"x_amp": 0.025, "y_amp": 0.012, "period": 3.0},
+    },
+    "out": {
+        "fade": {},
+        "shrink": {"easing": "ease_in_back"},
+        "slide": {"distance": 3.0, "power": 3.0},
+        "none": {},
+    },
+    "directions": {k: list(v) for k, v in DIRECTIONS.items()},
+}
+
+
 def item_state(it: IconItem, t: float, w: int, h: int) -> Optional[dict]:
     """Position/scale/rotation/alpha of an item at time t (s), or None when off screen."""
     if t < it.start or t > it.end:
         return None
+    P = ANIM_PARAMS
     u, r = t - it.start, it.end - t
     cx, cy = it.x / 100.0 * w, it.y / 100.0 * h
     scale, rot, alpha = 1.0, it.rotation, 1.0
     pi = min(1.0, u / it.in_dur) if it.in_dur > 0 else 1.0
+    q = P["in"].get(it.anim_in, {})
     if it.anim_in == "pop":
-        scale *= max(0.0, ease(pi, "ease_out_back"))
-        alpha *= min(1.0, pi * 3.0)
+        scale *= max(0.0, ease(pi, q["scale_easing"]))
+        alpha *= min(1.0, pi * q["alpha_rate"])
     elif it.anim_in == "slide":
         dx, dy = DIRECTIONS.get(it.from_dir, (-1, 0))
-        dist = it.size * 2.5
-        k = 1.0 - ease(pi, "ease_out_cubic")
+        dist = it.size * q["distance"]
+        k = 1.0 - ease(pi, q["easing"])
         cx += dx * dist * k
         cy += dy * dist * k
         alpha *= pi
     elif it.anim_in == "drop":
-        cy -= (cy + it.size) * (1.0 - ease(pi, "ease_out_bounce"))
+        cy -= (cy + it.size) * (1.0 - ease(pi, q["easing"]))
     elif it.anim_in == "fade":
         alpha *= pi
     # Idle motion ramps in with the entrance so nothing jumps.
-    a, ph, ramp = it.idle_amp, it.phase, ease(pi, "ease_in_out")
+    a, ph, ramp = it.idle_amp, it.phase, ease(pi, P["ramp_easing"])
+    q = P["idle"].get(it.anim_idle, {})
     if it.anim_idle == "float":
-        cy += ramp * a * 0.010 * h * math.sin(2 * math.pi * u / 2.6 + ph)
-        cx += ramp * a * 0.006 * w * math.sin(2 * math.pi * u / 3.7 + ph)
-        rot += ramp * a * 2.0 * math.sin(2 * math.pi * u / 3.1 + ph)
+        cy += ramp * a * q["y_amp"] * h * math.sin(2 * math.pi * u / q["y_period"] + ph)
+        cx += ramp * a * q["x_amp"] * w * math.sin(2 * math.pi * u / q["x_period"] + ph)
+        rot += ramp * a * q["rot_amp"] * math.sin(2 * math.pi * u / q["rot_period"] + ph)
     elif it.anim_idle == "bob":
-        cy -= ramp * a * 0.014 * h * abs(math.sin(math.pi * u / 0.55 + ph))
+        cy -= ramp * a * q["amp"] * h * abs(math.sin(math.pi * u / q["half_period"] + ph))
     elif it.anim_idle == "wiggle":
-        rot += ramp * a * 7.0 * math.sin(2 * math.pi * u / 0.42 + ph)
+        rot += ramp * a * q["rot_amp"] * math.sin(2 * math.pi * u / q["period"] + ph)
     elif it.anim_idle == "pulse":
-        scale *= 1.0 + ramp * a * 0.07 * math.sin(2 * math.pi * u / 0.8 + ph)
+        scale *= 1.0 + ramp * a * q["amp"] * math.sin(2 * math.pi * u / q["period"] + ph)
     elif it.anim_idle == "orbit":
-        cx += ramp * a * 0.025 * w * math.cos(2 * math.pi * u / 3.0 + ph)
-        cy += ramp * a * 0.012 * h * math.sin(2 * math.pi * u / 3.0 + ph)
+        cx += ramp * a * q["x_amp"] * w * math.cos(2 * math.pi * u / q["period"] + ph)
+        cy += ramp * a * q["y_amp"] * h * math.sin(2 * math.pi * u / q["period"] + ph)
     if it.out_dur > 0 and r < it.out_dur and it.anim_out != "none":
         po = 1.0 - r / it.out_dur
+        q = P["out"].get(it.anim_out, {})
         if it.anim_out == "fade":
             alpha *= 1.0 - po
         elif it.anim_out == "shrink":
-            scale *= max(0.0, 1.0 - ease(po, "ease_in_back"))
+            scale *= max(0.0, 1.0 - ease(po, q["easing"]))
         elif it.anim_out == "slide":
             dx, dy = DIRECTIONS.get(it.to_dir, (1, 0))
-            k = po ** 3
-            cx += dx * it.size * 3.0 * k
-            cy += dy * it.size * 3.0 * k
+            k = po ** q["power"]
+            cx += dx * it.size * q["distance"] * k
+            cy += dy * it.size * q["distance"] * k
             alpha *= 1.0 - po
     return {"cx": cx, "cy": cy, "scale": scale, "rotation": rot, "alpha": max(0.0, min(1.0, alpha))}
+
+
+def item_to_dict(it: IconItem) -> dict:
+    """JSON-friendly resolved item for the editor preview."""
+    return {"icon": it.icon, "start": it.start, "end": it.end, "x": it.x, "y": it.y, "size": it.size,
+            "in": it.anim_in, "idle": it.anim_idle, "out": it.anim_out, "in_dur": it.in_dur,
+            "out_dur": it.out_dur, "from": it.from_dir, "to": it.to_dir, "idle_amp": it.idle_amp,
+            "rotation": it.rotation, "phase": it.phase, "src": it.src, "dx": it.dx}
 
 
 def render_icons(items: list[IconItem], frames: int, width: int, height: int, fps: float = 25.0,

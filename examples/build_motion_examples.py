@@ -36,7 +36,71 @@ def widget_values(cls, overrides):
     return vals
 
 
-def build(node_type, title, group_title, notes, overrides, prefix, out_name):
+def _pipeline_helpers():
+    """socket_inputs / outputs / widget_values from build_sequence_pipeline (one source of truth)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("_ssk_pipeline", ROOT / "examples" / "build_sequence_pipeline.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+LOAD_SEQUENCE_NOTE = (
+    "LOAD SEQUENCE\nPick the episode and sequence (output/vera/sequences/<ep>/); take = latest. "
+    "Outputs frames, audio, fps and the timed words, so the Animated Icons editor can show the real "
+    "video frames and word chips. Press 'refresh lists' after rendering new sequences."
+)
+
+
+def use_load_sequence(d, node_cls):
+    """Swap the VHS loader (node 2) for Load Sequence and wire images, fps, words and audio."""
+    helpers = _pipeline_helpers()
+    from shortskit.loaders import nodes as loaders
+
+    load_cls = loaders.NODE_CLASS_MAPPINGS["ShortsLoadSequence"]
+    nodes = {n["id"]: n for n in d["nodes"]}
+    load = nodes[2]
+    load.update({"type": "ShortsLoadSequence", "title": "Load Sequence",
+                 "properties": {"Node name for S&R": "ShortsLoadSequence"}, "size": [380, 360],
+                 "inputs": helpers.socket_inputs(load_cls), "outputs": helpers.outputs(load_cls),
+                 "widgets_values": helpers.widget_values(load_cls, {"episode": "ep04", "sequence": "s03",
+                                                                    "take": "latest", "words": "auto"})})
+    nodes[1]["widgets_values"] = [LOAD_SEQUENCE_NOTE]
+    nodes[1]["title"] = "Note - Load Sequence"
+    target = nodes[4]
+    target["inputs"] = helpers.socket_inputs(node_cls, widget_links=("fps",))
+    combine = nodes[6]
+    if not any(i["name"] == "frame_rate" for i in combine["inputs"]):
+        combine["inputs"].append({"name": "frame_rate", "localized_name": "frame_rate", "type": "FLOAT",
+                                  "widget": {"name": "frame_rate"}, "link": None})
+    for i in combine["inputs"]:
+        i["link"] = None
+    for o in target["outputs"]:
+        o["links"] = []
+    links = []
+
+    def link(src, out_name, dst, in_name):
+        a, b = nodes[src], nodes[dst]
+        slot = next(k for k, o in enumerate(a["outputs"]) if o["name"] == out_name)
+        tslot = next(k for k, x in enumerate(b["inputs"]) if x["name"] == in_name)
+        link_id = len(links) + 1
+        a["outputs"][slot]["links"].append(link_id)
+        b["inputs"][tslot]["link"] = link_id
+        links.append([link_id, src, slot, dst, tslot, a["outputs"][slot]["type"]])
+
+    link(2, "images", 4, "images")
+    link(2, "fps", 4, "fps")
+    link(2, "words", 4, "words")
+    link(4, "composite", 6, "images")
+    link(2, "audio", 6, "audio")
+    link(2, "fps", 6, "frame_rate")
+    d["links"] = links
+    d["last_link_id"] = len(links)
+    d["groups"][0]["title"] = "Load Sequence"
+
+
+def build(node_type, title, group_title, notes, overrides, prefix, out_name, loader="vhs"):
     d = copy.deepcopy(BASE)
     d["id"] = str(uuid.uuid4())
     cls = nodes.NODE_CLASS_MAPPINGS[node_type]
@@ -64,6 +128,8 @@ def build(node_type, title, group_title, notes, overrides, prefix, out_name):
             text = n["widgets_values"][0].replace("s03_animated_zoom", name)
             n["widgets_values"] = [text.replace("animated_zoom_XXXXX", f"{name}_XXXXX")]
     d["groups"][1]["title"] = group_title
+    if loader == "sequence":
+        use_load_sequence(d, cls)
     (ROOT / "examples" / out_name).write_text(json.dumps(d, indent=2), encoding="utf-8")
     print("wrote", out_name)
 
@@ -91,12 +157,12 @@ build("ShortsAnimatedIcons", "Animated Icons", "Animated Icons",
       "ANIMATED ICONS (ShortsKit Motion)\nIcons pop/slide/drop in on spoken words, keep moving (bob, float, pulse, "
       "orbit, wiggle) and leave. Servers pop on 'nodes', people + a growth chart on '42 machines', a fire on "
       "'control planes', card on 'billed', clock on 'hour'. y=39% sits between the cards and the speaker's face.\n"
-      "Icons are read from input/icons and input/vera/icons (pick one with icon_dir). Use the visual editor on the "
-      "node: click words, drag icons on the preview. words_json holds the words inline here; prefer connecting "
-      "WORDS from Load Sequence (see sequence_pipeline).\nTweak: per item in/idle/out, x/y %, size px, "
+      "Icons are read from input/icons and input/vera/icons (pick one with icon_dir). Visual editor on the node: "
+      "scrub the time slider to see the real frame and the icons on screen at that moment, click a word to "
+      "jump there, double-click a word to add an icon, drag icons on the frame. Words come from Load Sequence.\nTweak: per item in/idle/out, x/y %, size px, "
       "word/end_word, count+spacing+stagger.",
-      {"timeline_json": json.dumps(ICONS_TL, indent=1), "words_json": words_inline, "overlay_outputs": False},
-      "ShortsKit/animated_icons", "animated_icons_workflow.json")
+      {"timeline_json": json.dumps(ICONS_TL, indent=1), "words_json": "", "overlay_outputs": False},
+      "ShortsKit/animated_icons", "animated_icons_workflow.json", loader="sequence")
 
 build("ShortsAnimatedCounter", "Animated Counter", "Animated Counter",
       "ANIMATED COUNTER (ShortsKit Motion)\nCounts 0 -> 42 ' machines' from 3.42 s (just before the speaker says '42') over "
