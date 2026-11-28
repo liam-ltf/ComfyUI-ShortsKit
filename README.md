@@ -1,41 +1,75 @@
-# ComfyUI-ShortsCaptions
+# ComfyUI-ShortsKit
 
-TikTok / CapCut-style **word-highlight captions** for [ComfyUI](https://github.com/comfyanonymous/ComfyUI), plus a standalone CLI.
+A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vertical shorts (TikTok, Reels, YouTube Shorts). It bundles two groups of nodes that work on the same video graph:
 
-The main node, **Burn Captions**, sits in a normal video graph: frames + audio in, captioned frames + audio out. A visual editor on the node lets you drag and resize a sample caption; the widget values (`anchor_pct`, `pos_x_pct`, `font_size`, `box_padding`) are what get saved in the workflow. Plug the output into **VHS Video Combine** or native **Create Video** + **Save Video** (prefix, preview, the same as your other templates). You do not have to pick output file paths.
-
-Give the node a [word-timed JSON](#wordsjson-format) file (or paste / connect the JSON), pick a caption preset, and it burns styled Advanced SubStation Alpha captions onto the frames with ffmpeg/libass.
+- **Captions**: TikTok / CapCut-style word-highlight captions burned in with ffmpeg/libass, with a visual editor on the node to place them.
+- **Motion**: an animated zoom, keyword-timed icons, a counter, kinetic text and a cost bar.
 
 ![The three default caption presets on the same portrait frame](docs/presets.png)
 
-![Hormozi preset: the spoken word cycles lime, yellow and red](docs/hormozi.png)
+![Animated icons popping in on spoken words](docs/motion_icons.png)
 
-**Requirements:** Python 3.9+ (stdlib). An [ffmpeg](https://ffmpeg.org/) build with **libass** is needed to render captions. The node auto-detects `ffmpeg` on `PATH`, then `imageio_ffmpeg` (already present in many ComfyUI venvs). Pillow is optional and only used for CLI contact-sheet previews.
+![Counter, kinetic text and cost bar over a talking-head clip](docs/motion_text.png)
 
-**Fonts:** the default presets use [Montserrat](https://fonts.google.com/specimen/Montserrat) and [Archivo Black](https://fonts.google.com/specimen/Archivo+Black). If a font is missing, libass falls back to a default. You can set **font_name** to `Arial` or any font installed on the machine, or pass **fontsdir** to a folder of `.ttf` files.
+## What is in the pack
 
-## Install in ComfyUI
+| Node | Key | Category | What it does |
+| --- | --- | --- | --- |
+| Burn Captions | `BurnCaptions` | ShortsKit/Captions | Word-highlight captions on frames + audio, with a drag-and-resize editor and single-frame preview |
+| Caption Style | `ASSStylePreset` | ShortsKit/Captions | Reusable style (preset + colours, outline, box, keywords) for Burn Captions |
+| Words JSON to ASS (Legacy) | `WordsJsonToASS` | ShortsKit/Captions/legacy | Writes a styled `.ass` file from a words.json |
+| Burn ASS Subtitles (Legacy) | `BurnASSSubtitles` | ShortsKit/Captions/legacy | Burns an `.ass` file onto a video file path |
+| Animated Zoom | `ShortsAnimatedZoom` | ShortsKit/Motion | Eased push-in and an optional punch-in on a chosen frame |
+| Animated Icons | `ShortsAnimatedIcons` | ShortsKit/Motion | Icons pop / slide / drop in on spoken words, idle motion, exit |
+| Animated Counter | `ShortsAnimatedCounter` | ShortsKit/Motion | Counts a number A to B with a pop and colour shift |
+| Kinetic Text | `ShortsKineticText` | ShortsKit/Motion | Slam, slide or letter-stagger text with shake and exit |
+| Cost Bar | `ShortsCostBar` | ShortsKit/Motion | 1-3 bars on a rounded card that fill one after another |
+
+Inputs and outputs are listed per node in the [Captions](#captions) and [Motion](#motion) sections below.
+
+## Requirements
+
+- ComfyUI with Python 3.10+. The caption code only uses the standard library; the motion nodes use `torch`, `numpy` and `Pillow`, which ComfyUI already ships. There is nothing to `pip install`.
+- An [ffmpeg](https://ffmpeg.org/) build with **libass**, only for burning captions. It is found automatically, in this order: the **ffmpeg_path** widget (if you fill it in), the environment variables `SHORTSKIT_FFMPEG`, `SHORTS_CAPTIONS_FFMPEG`, `ASS_SUBTITLES_FFMPEG` or `FFMPEG_PATH`, `ffmpeg` on `PATH`, then `imageio_ffmpeg` (present in many ComfyUI environments).
+
+## Install
 
 ```bash
 cd ComfyUI/custom_nodes
-git clone https://github.com/liam-ltf/ComfyUI-ShortsCaptions.git
+git clone https://github.com/liam-ltf/ComfyUI-ShortsKit.git
 ```
 
-Restart ComfyUI (or refresh the frontend after a drop-in update). The interactive nodes appear under **ShortsCaptions**. File-based helpers stay under **ShortsCaptions/legacy**. The Burn Captions canvas editor is a frontend extension (`web/`) and needs a page refresh after install.
+Restart ComfyUI and refresh the browser tab (the Burn Captions editor is a frontend extension in `web/`). The nodes appear under **ShortsKit/Captions** and **ShortsKit/Motion**. To update later, run `git pull` in the pack folder and restart.
 
-There are no Python package dependencies to `pip install` into the ComfyUI venv. If ffmpeg is not on `PATH` and `imageio_ffmpeg` is missing, install ffmpeg or set **ffmpeg_path** on the node.
+If you previously installed the separate **ComfyUI-ShortsCaptions** or **ComfyUI-ShortsMotion** packs, remove those folders: this pack contains the same nodes, and keeping both would register them twice. Node keys are unchanged, so saved workflows keep working (the editor route `/shorts_captions/presets` still exists as well).
 
-Once the pack is published, you will also be able to install it from [ComfyUI Manager](https://github.com/Comfy-Org/ComfyUI-Manager) / the [Comfy Registry](https://registry.comfy.org). That step still needs a registry publisher ID (see [Publishing](#publishing-to-the-comfy-registry)).
+## Quick start
 
-To use the CLI from this folder:
+Open one of the workflows in [`examples/`](examples) (drag the `.json` into ComfyUI, or use *Workflow > Open*), set the video path to your own clip, and queue it.
 
-```bash
-python -m shorts_captions --help
-```
+| Workflow | Shows |
+| --- | --- |
+| [`burn_captions_workflow.json`](examples/burn_captions_workflow.json) | Load video, Burn Captions with the visual editor, save |
+| [`words_to_ass_workflow.json`](examples/words_to_ass_workflow.json) | Legacy file-based path: words.json to `.ass`, then burn |
+| [`animated_zoom_workflow.json`](examples/animated_zoom_workflow.json) | Push-in plus a punch-in |
+| [`animated_icons_workflow.json`](examples/animated_icons_workflow.json) | Keyword-timed icons (bring your own PNGs) |
+| [`animated_counter_workflow.json`](examples/animated_counter_workflow.json) | Counter 0 to 42 with pop and colour shift |
+| [`kinetic_text_workflow.json`](examples/kinetic_text_workflow.json) | Slam and stagger text |
+| [`cost_bar_workflow.json`](examples/cost_bar_workflow.json) | Two cost bars on a card |
 
-If you run that from somewhere else, add this folder to `PYTHONPATH`.
+Captions need a word-timed JSON for the clip: see [words.json format](#wordsjson-format). [`examples/sample.words.json`](examples/sample.words.json) is a tiny one. The icons, counter, kinetic text and cost bar nodes can use the same file to time animations to spoken words.
 
-## Interactive graph (recommended)
+## Captions
+
+Word-highlight captions for ComfyUI, plus a standalone CLI.
+
+The main node, **Burn Captions**, sits in a normal video graph: frames + audio in, captioned frames + audio out. A visual editor on the node lets you drag and resize a sample caption; the widget values (`anchor_pct`, `pos_x_pct`, `font_size`, `box_padding`) are what get saved in the workflow. Plug the output into **VHS Video Combine** or native **Create Video** + **Save Video**. You do not have to pick output file paths.
+
+Give the node a word-timed JSON file (or paste / connect the JSON), pick a caption preset, and it burns styled Advanced SubStation Alpha captions onto the frames with ffmpeg/libass.
+
+**Fonts:** the default presets use [Montserrat](https://fonts.google.com/specimen/Montserrat) and [Archivo Black](https://fonts.google.com/specimen/Archivo+Black). Both are bundled in `web/fonts/` for the editor preview; for the burn itself libass uses fonts installed on the machine and falls back to a default if one is missing. You can set **font_name** to `Arial` or any installed font, or pass **fontsdir** to a folder of `.ttf` files (point it at `web/fonts` to use the bundled ones).
+
+### Interactive graph (recommended)
 
 1. **Load the video**
    - Native **Load Video** (files in the ComfyUI `input` folder) → **Get Video Components** (images, audio, fps), or
@@ -46,7 +80,7 @@ If you run that from somewhere else, add this folder to `PYTHONPATH`.
 
 Audio is passed through unchanged. Temp `.ass` files are written under ComfyUI’s temp directory and deleted after the burn. Rendering is a streaming ffmpeg pipe (`rawvideo` → `ass` filter → `rawvideo`), so a third copy of the video is not written to disk.
 
-## Visual caption editor
+### Visual caption editor
 
 The **Burn Captions** node shows a 9:16 canvas (neutral 1080×1920 placeholder until a real frame is loaded) with a sample caption line drawn in the **current preset style** (font, case, colours, Hormozi palette / active word, outline, shadow, and box if the style has one). Changing the **preset** dropdown — or widgets on a connected **Caption Style** node — updates the overlay immediately; you do not need to Queue for that.
 
@@ -60,7 +94,7 @@ Colours, outline, box on/off, and keywords are set on **Caption Style** (or the 
 
 Do not connect both an **IMAGE** batch and a **VIDEO** input at the same time; the node raises `images and video are both connected; use one`.
 
-## Preview mode
+### Preview mode
 
 | Widget | Role |
 | --- | --- |
@@ -68,7 +102,7 @@ Do not connect both an **IMAGE** batch and a **VIDEO** input at the same time; t
 | preview_frame | Frame index (slider). Clamped to the batch length. |
 
 
-## Caption style presets
+### Caption style presets
 
 The default preset is **Spotlight**. Type is sized for a 1080×1920 phone. Override `font_size` if you want to go bigger or smaller. When the frame size is different, libass scales from that PlayRes.
 
@@ -78,13 +112,13 @@ The default preset is **Spotlight**. Type is sized for a 1080×1920 phone. Overr
 | Hormozi bold uppercase | Huge uppercase captions; the spoken word cycles lime, yellow and red |
 | Spotlight | Uppercase line; only the spoken word is lit in yellow, the others stay visible but dim to grey |
 
-Presets live in [`presets/captions.json`](presets/captions.json) and can be extended: add a new object to the `presets` array (give it a unique `name` and `id`) and restart ComfyUI / rerun the CLI. Fields you omit fall back to the built-in defaults in `CaptionStyle`.
+Presets live in [`captions/presets/captions.json`](captions/presets/captions.json) and can be extended: add a new object to the `presets` array (give it a unique `name` and `id`) and restart ComfyUI / rerun the CLI. Fields you omit fall back to the built-in defaults in `CaptionStyle`.
 
-More styles (Yellow highlight, Boxed, Punch, Karaoke Sweep, and others) live in [`examples/extra_presets.json`](examples/extra_presets.json). They are **not** loaded by default. To use them, pass `--presets-file examples/extra_presets.json` or copy the entries you want into `presets/captions.json` and restart ComfyUI.
+More styles (Yellow highlight, Boxed, Punch, Karaoke Sweep, and others) live in [`examples/extra_presets.json`](examples/extra_presets.json). They are **not** loaded by default. To use them, pass `--presets-file examples/extra_presets.json` or copy the entries you want into `captions/presets/captions.json` and restart ComfyUI.
 
 On every node, empty strings and `from preset` / `0` / `-1` mean “keep the preset value”.
 
-### Palette and keywords
+#### Palette and keywords
 
 Hormozi cycles the active-word colour through a **highlight palette** (lime, yellow, red by default) and keeps numbers, currency and percentages emphasised even when they are not the spoken word. Classic and Spotlight stay on a single highlight colour.
 
@@ -94,9 +128,9 @@ Hormozi cycles the active-word colour through a **highlight palette** (lime, yel
 - `keyword_colour`, `keyword_scale` — colour and size (e.g. `110`) for those words
 - `auto_keywords_numbers` — also emphasise tokens such as `42`, `1,400`, `$5`, `3%`
 
-## ComfyUI nodes
+### ComfyUI nodes
 
-### Burn Captions (main node)
+#### Burn Captions (main node)
 
 | Socket / widget | Type | Role |
 | --- | --- | --- |
@@ -116,44 +150,44 @@ Hormozi cycles the active-word colour through a **highlight palette** (lime, yel
 
 Returns **images** (captioned frames), **audio**, **fps**, and a **video** value when ComfyUI’s video helpers can be imported (otherwise `None` — use Create Video / VHS Combine on the IMAGE + AUDIO).
 
-### Caption Style
+#### Caption Style
 
-Standalone preset + override node that outputs an `ASS_STYLE` you can reuse on several **Burn Captions** nodes. Colour, outline, box, letter case, animation, palette and keywords live here (from v0.3.0). Position and type size can also be set here, or on Burn Captions via the visual editor (Burn Captions widgets win when they are not “use preset”).
+Standalone preset + override node that outputs an `ASS_STYLE` you can reuse on several **Burn Captions** nodes. Colour, outline, box, letter case, animation, palette and keywords live here . Position and type size can also be set here, or on Burn Captions via the visual editor (Burn Captions widgets win when they are not “use preset”).
 
-### Legacy file-based nodes
+#### Legacy file-based nodes
 
-Kept so existing workflows keep working, under **ShortsCaptions/legacy**:
+Kept so existing workflows keep working, under **ShortsKit/Captions/legacy**:
 
 - **Words JSON to ASS (Legacy)** — writes a `.ass` file to a path you choose.
 - **Burn ASS Subtitles (Legacy)** — burns that `.ass` onto a video file path (or VHS Filenames). Audio is copied. `ffmpeg_path` is optional; empty means auto-detect.
 
-## CLI
+### CLI
 
 ```bash
 # List presets
-python -m shorts_captions presets
+python shortskit_cli.py presets
 
 # Build a styled ASS file from one or more word-timed JSON files
-python -m shorts_captions build \
+python shortskit_cli.py build \
   --words a.json:0.0 b.json:3.48 \
   --out ep.ass \
   --preset "Spotlight"
 
 # Burn it onto a video file
-python -m shorts_captions burn --video in.mp4 --ass ep.ass --out out.mp4
+python shortskit_cli.py burn --video in.mp4 --ass ep.ass --out out.mp4
 
 # Compute start offsets for a concatenated timeline with 0.2 s crossfades
-python -m shorts_captions offsets --durations 3.68,7.56,6.10 --crossfade 0.2
+python shortskit_cli.py offsets --durations 3.68,7.56,6.10 --crossfade 0.2
 
 # Contact sheet of every preset on one frame
-python -m shorts_captions preview \
+python shortskit_cli.py preview \
   --video in.mp4 --words s02.words.json --time 2.35 \
   --all-presets --out presets_sheet.png
 ```
 
 Windows paths with a drive letter are fine (`C:\subs\s02.words.json:3.48`). The offset is the numeric suffix after the last colon (or after `@`).
 
-## words.json format
+### words.json format
 
 Produced by a word-level aligner such as faster-whisper with `word_timestamps=True`:
 
@@ -174,20 +208,132 @@ Split Whisper tokens are glued back together before grouping: `"1"` + `",400"` b
 
 Lines are groups of 2–4 words (configurable), breaking on sentence punctuation and on pauses longer than 0.35 s, with a soft character limit so a line still fits on a 1080×1920 frame.
 
-## Position
+### Position
 
 PlayRes is **1080×1920** (portrait). The default vertical position is around **78–80%** of the frame height, so the line sits in the lower-middle — typically on the chest of a talking-head character, not over the face, and above the usual TikTok / Reels / Shorts bottom UI. Change it with **anchor_pct** (or by dragging in the visual editor). **pos_x_pct** is the horizontal centre of the line (50 = centred). When it is not 50, the events use an ASS `\pos` tag. Alignment is otherwise bottom-centre with side margins. libass scales this layout when the frame size is different.
 
-## Compatibility with v0.2 workflows
+### Compatibility with older workflows
 
-v0.2 graphs should still load: the required widget is still named **words_spec**, and the old style-override widgets remain on Burn Captions but are hidden in the UI (saved values are still applied). Colour and box toggles now belong on **Caption Style** for new graphs. New widgets (`pos_x_pct`, `preview`, `preview_frame`, optional `words_file` alias) were appended so existing `widgets_values` arrays stay aligned. If a very old graph looks mis-wired, re-set the words path and the Caption Style node.
+Graphs saved with ShortsCaptions v0.2 and later should still load: the required widget is still named **words_spec**, and the old style-override widgets remain on Burn Captions but are hidden in the UI (saved values are still applied). Colour and box toggles now belong on **Caption Style** for new graphs. New widgets (`pos_x_pct`, `preview`, `preview_frame`, optional `words_file` alias) were appended so existing `widgets_values` arrays stay aligned. If a very old graph looks mis-wired, re-set the words path and the Caption Style node.
 
-## Publishing to the Comfy Registry
+## Motion
 
-1. This repository is already public: [liam-ltf/ComfyUI-ShortsCaptions](https://github.com/liam-ltf/ComfyUI-ShortsCaptions).
-2. Create a publisher at [registry.comfy.org](https://registry.comfy.org) and replace the `TODO` `PublisherId` in `pyproject.toml`.
-3. `comfy node publish` (or the official GitHub Action).
+Camera-style motion and overlay graphics for vertical shorts.
 
-## License
+- **Animated Zoom** gives a talking-head clip a slow eased push-in and an optional punch-in on a chosen frame, the classic "zoom on the key word" edit.
+- **Animated Icons** makes icons pop, slide or drop in on spoken words, keep moving (float, bob, wiggle, pulse, orbit) and leave.
+- **Animated Counter** counts a number from A to B (`0 → 42 machines`, `$1,400`, `3%`) with a pop and an optional colour shift.
+- **Kinetic Text** slams, slides or letter-staggers a word or short phrase in, shakes on impact, holds and exits.
+- **Cost Bar** draws 1-3 bars on a rounded card (`CPU used 3%` vs `Billed 100%`) that fill one after another.
 
-MIT. Copyright (c) 2026 William Lotfi.
+
+#### Animated Zoom (`ShortsAnimatedZoom`)
+
+Input: an `IMAGE` batch (video frames, for example from Video Helper Suite *Load Video*).
+Output: the zoomed `IMAGE` batch at the same size, plus `zoom_curve` (a `frame:zoom` string, handy for debugging).
+
+| Input | Default | What it does |
+|---|---|---|
+| `zoom_start` | 1.0 | Zoom on the first frame (1.0 = full frame). |
+| `zoom_end` | 1.08 | Zoom on the last frame (1.08 = 8 % closer). |
+| `easing` | linear | `linear`, `ease_in`, `ease_out`, `ease_in_out` for the start→end move. |
+| `center_x`, `center_y` | 0.5, 0.5 | Focus point, normalised (0.5 = middle). The window is clamped so it never leaves the frame. |
+| `punch_frame` | -1 | Frame index where a punch-in starts. -1 = off. Frame = seconds × fps. |
+| `punch_zoom` | 1.25 | Extra zoom at the punch peak, multiplied on top of the push-in. |
+| `punch_attack_frames` | 3 | Frames from `punch_frame` to the peak (fast ease-out). |
+| `punch_release_frames` | 8 | Frames to ease back to the push-in after the peak (smooth ease-in-out). |
+| `interpolation` | bicubic | `bicubic` or `bilinear` resampling. |
+| `chunk_size` | 16 | Frames processed at once on the GPU. Lower it if you run out of VRAM. |
+
+Zoom values are 1.0 or more (zooming out would need padding). Frames whose zoom is exactly 1.0 are passed through untouched.
+
+Example: [`examples/animated_zoom_workflow.json`](examples/animated_zoom_workflow.json) (see [Example workflows](#example-workflows)).
+
+### Overlay nodes (Icons, Counter, Kinetic Text, Cost Bar)
+
+All four share the same outputs and canvas inputs:
+
+| Output | What it is |
+|---|---|
+| `composite` | The overlay drawn on the `images` input (or the overlay alone on black when nothing is connected). |
+| `overlay` | The overlay colours as an `IMAGE` batch. |
+| `mask` | Its alpha as a `MASK` batch. Feed `overlay` + `mask` into *ImageCompositeMasked* or a layer timeline to stack several overlays. |
+
+| Common input | Default | What it does |
+|---|---|---|
+| `images` (optional) | – | Footage to draw on. Width, height and frame count follow it. |
+| `width`, `height` | 1080, 1920 | Canvas size when `images` is not connected. |
+| `fps` | 25 | Frame rate used to turn frames into seconds. |
+| `frames` | 0 | 0 = frame count of `images` (or until the animation ends). |
+| `time_offset` | 0 | Seconds of the timeline at frame 0, to reuse a full-episode timeline on one sequence. |
+| `easing` | per node | `linear`, `ease_out_cubic`, `ease_out_back` (overshoot), `ease_in_out`. |
+| `font` / `font_path` | per node | Bundled *Archivo Black*, *Montserrat Bold* or *Poppins ExtraBold* (SIL OFL 1.1, see `web/fonts/`), or any .ttf/.otf path. |
+| `overlay_outputs` | True | False returns a 1-frame blank `overlay`/`mask` to save RAM when only `composite` is used (a 225-frame 1080x1920 overlay is several GB as float). |
+
+Positions `x`, `y` are the element centre in % of the canvas. All times are in seconds.
+
+#### Animated Icons (`ShortsAnimatedIcons`)
+
+`timeline_json` is a list of items. `words_json` (optional) is a Whisper `words.json` — inline JSON, an absolute path, or a path relative to ComfyUI's `input/` folder — so items can be keyed to spoken words.
+
+| Key | Default | What it does |
+|---|---|---|
+| `icon` | required | File name with or without `.png`. Searched in `icon_dir` (`;`-separated), `input/icons`, `input/vera/icons`, `input/`, then the pack's `icons/`. |
+| `start` / `word` | required (one) | Appear time in seconds, or a spoken word (`"42"`, `"control planes"`). `nth` picks a later occurrence, `offset` shifts it (default −0.08 s so the icon lands with the word). |
+| `end` / `end_word` / `duration` | clip end | When the exit starts. `end_offset`, `end_nth` work like `offset`, `nth`. |
+| `x`, `y` | 50, 30 | Centre in %. |
+| `size` | 180 | Icon width in px. |
+| `in` | pop | `pop`, `slide`, `drop` (falls with a bounce), `fade`, `none`. `from`: `left`/`right`/`top`/`bottom` for `slide`. |
+| `idle` | float | `none`, `float`, `bob`, `wiggle`, `pulse`, `orbit`. `idle_amp` scales it. |
+| `out` | fade | `fade`, `shrink`, `slide`, `none`. `to` sets the slide direction. |
+| `in_dur`, `out_dur` | 0.35, 0.3 | Entrance / exit length. |
+| `count`, `spacing`, `stagger` | 1, 22, 0.12 | Repeat the icon in a row `spacing` % apart, each `stagger` s later (three servers popping one by one). |
+| `rotation`, `phase` | 0, auto | Base tilt in degrees; idle phase so neighbours do not move in sync. |
+
+```json
+[
+  {"icon": "fa-server-plate", "word": "nodes", "end_word": "42", "count": 3, "spacing": 22,
+   "x": 50, "y": 39, "size": 170, "in": "pop", "idle": "bob", "out": "shrink"},
+  {"icon": "fa-credit-card-plate", "word": "billed", "x": 50, "y": 39, "size": 230,
+   "in": "pop", "idle": "wiggle", "out": "shrink"}
+]
+```
+
+The pack ships no icons; put your own PNGs in `input/icons` (or point `icon_dir` at a folder). Check the licence of any icon set you use; the demo image above uses [Font Awesome Free](https://fontawesome.com) icons (see [Credits](#credits-and-licences)).
+
+#### Animated Counter (`ShortsAnimatedCounter`)
+
+`start_value` → `end_value` with `decimals`, `prefix`, `suffix`, `thousands_separator`. It appears at `count_start`, counts for `count_duration` with `easing`, does a scale bounce on landing when `pop` is on, and fades from `color` to `end_color` over the last 40 % of the count when `color_shift` is on. `end_time` = fade-out time (−1 = stays).
+
+#### Kinetic Text (`ShortsKineticText`)
+
+`text` (a new line makes a second row) enters at `start` over `enter_duration`:
+
+- `slam`: scales from `slam_scale` (2.0) to 1.0 with overshoot.
+- `slide`: slides in from `from_dir`.
+- `stagger`: pops in letter by letter, `stagger` seconds apart.
+
+`shake` adds a short decaying shake on impact (`shake_strength` px). At `end_time` it leaves with `exit` (`fade`, `slide`, `shrink`, `none`) over `exit_duration`.
+
+#### Cost Bar (`ShortsCostBar`)
+
+`bars_json`: 1–3 bars, each `{"label", "value", "suffix", "prefix", "decimals", "color"}`, or a fixed `"amount"` string instead of the counting number. Bars fill to `value / max_value` over `fill_duration`, `stagger` seconds apart, on a white rounded card (`panel`). Layout: `panel_width` (% of width), `bar_height`, `gap`, `corner_radius`. Default colours: ink `#14141C`, track `#E6E6EA`, green `#2EAA5A`, red `#E5484D`.
+
+### Example workflows
+
+The `animated_*`, `kinetic_text` and `cost_bar` workflows in [`examples/`](examples) are Load Video, node, Video Combine graphs. They are generated by [`examples/build_motion_examples.py`](examples/build_motion_examples.py) (`python examples/build_motion_examples.py [words.json]`).
+
+## Development
+
+```bash
+cd ComfyUI-ShortsKit
+python -m pytest tests
+```
+
+The motion tests need `torch`, `numpy` and `Pillow`; without them only the caption tests run. The core code in `captions/`, `motion/` and `common/` does not import ComfyUI; the `nodes.py` files are the thin ComfyUI wrappers and the root `__init__.py` registers both groups. Modules use relative imports, so the folder must be imported as a package (which ComfyUI does). `python shortskit_cli.py --help` runs the caption CLI without ComfyUI.
+
+## Credits and licences
+
+- This pack: MIT, see [LICENSE](LICENSE). Copyright (c) 2026 William Lotfi.
+- Bundled fonts in `web/fonts/` (Archivo Black, Montserrat, Poppins): SIL Open Font License 1.1, with the licence texts next to the font files.
+- The icons in the demo image (`docs/motion_icons.png`) are from [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The pack itself ships no icons; icons you load are subject to their own licences.

@@ -1,3 +1,4 @@
-# Runtime dependencies are the Python standard library plus an ffmpeg
-# binary on PATH (needed only to burn subtitles into a video).
-# Pillow is optional and only used by `shortskit_cli.py preview`.
+# Nothing to install into the ComfyUI environment.
+# Captions: Python standard library + an ffmpeg binary with libass (only to burn captions).
+# Motion: torch, numpy and Pillow, which ComfyUI already ships.
+# Tests: pytest.
