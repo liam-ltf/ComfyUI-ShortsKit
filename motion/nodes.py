@@ -203,6 +203,37 @@ _ICONS_EXAMPLE = """[
 ]"""
 
 
+CARD_TYPE = "SHORTS_CARD"
+
+
+def card_sprites(cards, canvas_w: int = 1080) -> dict:
+    """{'card:N': PIL RGBA} for the connected card inputs (cards are designed for a 1080-wide canvas)."""
+    import numpy as np
+    from PIL import Image
+
+    out = {}
+    for i, card in enumerate(cards, 1):
+        if card is None:
+            continue
+        im = Image.fromarray(np.asarray(card["rgba"], dtype=np.uint8), "RGBA")
+        k = canvas_w / 1080.0
+        if abs(k - 1.0) > 1e-3:
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+        out[f"card:{i}"] = im
+    return out
+
+
+def apply_card_sizes(items, cards: dict) -> None:
+    """Card items without an explicit size keep the card's own width; missing cards are an error."""
+    for it in items:
+        if not str(it.icon).startswith("card:"):
+            continue
+        if it.icon not in cards:
+            raise ValueError(f"Timeline uses '{it.icon}' but the {it.icon.replace(':', '_')} input is not connected")
+        if "size" not in (it.extra or {}):
+            it.size = cards[it.icon].width
+
+
 class ShortsAnimatedIcons:
     """Icons that pop/slide/drop in, keep moving (float, bob, wiggle, pulse, orbit) and leave,
     timed in seconds or on spoken keywords. Outputs a composite plus an IMAGE+MASK overlay."""
@@ -235,6 +266,10 @@ class ShortsAnimatedIcons:
                                                      "input (Load Sequence / Load Words), which wins when connected."}),
                 "overlay_outputs": ("BOOLEAN", {"default": True, "tooltip": _OVERLAY_TOOLTIP}),
                 "words": _words_socket(),
+                # v0.6: cards (Story Card, Alert Card, Run Timer, Card from Image) used as "icon": "card:N".
+                **{f"card_{i}": (CARD_TYPE, {"tooltip": f"Card used by timeline items with \"icon\": \"card:{i}\". "
+                                                        "Without a size, the card keeps its own width."})
+                   for i in range(1, 5)},
             },
         }
 
@@ -249,7 +284,8 @@ class ShortsAnimatedIcons:
     DESCRIPTION = "Moving icons while someone talks: pop/slide/drop in, idle motion, exit; keyword-timed."
 
     def render(self, timeline_json, width, height, fps, frames, time_offset, icon_dir, shadow,
-               images=None, words_json="", overlay_outputs=True, words=None):
+               images=None, words_json="", overlay_outputs=True, words=None,
+               card_1=None, card_2=None, card_3=None, card_4=None):
         clip_end = None
         if images is not None:
             clip_end = time_offset + images.shape[0] / fps
@@ -260,7 +296,9 @@ class ShortsAnimatedIcons:
         items = parse_timeline(timeline_json, source, clip_end, warnings=warnings)
         w, h, n = _resolve_canvas(images, width, height, frames, fps, time_offset,
                                   lambda f, o: auto_frames(items, f, o))
-        it = render_icons(items, n, w, h, fps, time_offset, default_icon_dirs(icon_dir), shadow)
+        cards = card_sprites((card_1, card_2, card_3, card_4), w)
+        apply_card_sizes(items, cards)
+        it = render_icons(items, n, w, h, fps, time_offset, default_icon_dirs(icon_dir), shadow, cards)
         return with_warnings(_finish(it, images, overlay_outputs, h, w), warnings, "Animated Icons")
 
 

@@ -13,6 +13,7 @@ BUNDLED_FONTS = {
     "Archivo Black": "ArchivoBlack-Regular.ttf",
     "Montserrat Bold": "Montserrat-Bold.ttf",
     "Poppins ExtraBold": "Poppins-ExtraBold.ttf",
+    "Poppins Bold": "Poppins-Bold.ttf",
 }
 
 # Files the visual editor may fetch through /shorts_captions/fonts/{name}.

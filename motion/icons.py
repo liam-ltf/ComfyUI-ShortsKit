@@ -131,12 +131,20 @@ def resolve_icon(name: str, icon_dirs: Sequence[str]) -> Path:
 
 
 class SpriteCache:
-    def __init__(self, icon_dirs: Sequence[str], shadow: bool = True):
+    def __init__(self, icon_dirs: Sequence[str], shadow: bool = True,
+                 extra: Optional[dict[str, Image.Image]] = None):
+        """extra: named RGBA sprites (cards: 'card:1'...) used instead of icon files, never shadowed
+        (cards carry their own hard shadow)."""
         self.icon_dirs, self.shadow, self._c = list(icon_dirs), shadow, {}
+        self.extra = dict(extra or {})
 
     def get(self, name: str, size: int) -> tuple[Image.Image, float]:
         """Sprite (with shadow padding) and the ratio sprite_width / icon_width."""
         key = (name, size)
+        if key not in self._c and name in self.extra:
+            im = self.extra[name].convert("RGBA")
+            h = max(1, round(im.height * size / im.width))
+            self._c[key] = im if im.width == size else im.resize((size, h), Image.LANCZOS)
         if key not in self._c:
             im = Image.open(resolve_icon(name, self.icon_dirs)).convert("RGBA")
             h = max(1, round(im.height * size / im.width))
@@ -243,9 +251,9 @@ def item_to_dict(it: IconItem) -> dict:
 
 def render_icons(items: list[IconItem], frames: int, width: int, height: int, fps: float = 25.0,
                  time_offset: float = 0.0, icon_dirs: Sequence[str] = (), shadow: bool = True,
-                 ) -> Iterable[Image.Image]:
-    """Yield one transparent RGBA frame per video frame."""
-    cache = SpriteCache(icon_dirs, shadow)
+                 extra: Optional[dict[str, Image.Image]] = None) -> Iterable[Image.Image]:
+    """Yield one transparent RGBA frame per video frame. extra = named sprites such as cards."""
+    cache = SpriteCache(icon_dirs, shadow, extra)
     for f in range(frames):
         t = f / fps + time_offset
         canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))

@@ -1,6 +1,6 @@
 [project]
 name = "comfyui-shortskit"
-version = "0.5.1"
+version = "0.6.0"
 description = "ComfyUI nodes for vertical shorts: word-highlight captions plus animated zoom, icons, counter, kinetic text and cost bar."
 readme = "README.md"
 license = { text = "MIT" }

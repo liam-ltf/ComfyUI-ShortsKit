@@ -1,16 +1,19 @@
 # ComfyUI-ShortsKit
 
-A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vertical shorts (TikTok, Reels, YouTube Shorts). It bundles three groups of nodes that work on the same video graph:
+A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vertical shorts (TikTok, Reels, YouTube Shorts). It bundles four groups of nodes that work on the same video graph:
 
 - **IO**: load a rendered sequence by name (frames, audio, fps and its timed transcript) and fix mis-heard words, without typing file paths.
 - **Captions**: TikTok / CapCut-style word-highlight captions burned in with ffmpeg/libass, with a visual editor on the node to place them.
 - **Motion**: an animated zoom, keyword-timed icons, a counter, kinetic text and a cost bar.
+- **Cards**: story, alert, run timer, invoice, before/after, checklist, series progress and team chat cards, timed on spoken words.
 
 ![The three default caption presets on the same portrait frame](docs/presets.png)
 
 ![Animated icons popping in on spoken words](docs/motion_icons.png)
 
 ![Counter, kinetic text and cost bar over a talking-head clip](docs/motion_text.png)
+
+![The eight card nodes rendered over a talking-head frame](docs/cards.png)
 
 ## What is in the pack
 
@@ -28,8 +31,17 @@ A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vert
 | Animated Counter | `ShortsAnimatedCounter` | ShortsKit/Motion | Counts a number A to B with a pop and colour shift |
 | Kinetic Text | `ShortsKineticText` | ShortsKit/Motion | Slam, slide or letter-stagger text with shake and exit |
 | Cost Bar | `ShortsCostBar` | ShortsKit/Motion | 1-3 bars on a rounded card that fill one after another |
+| Story Card | `ShortsStoryCard` | ShortsKit/Cards | Static card: number, hook, pill, fix, punch or call-to-action layout |
+| Alert Card | `ShortsAlertCard` | ShortsKit/Cards | Static alert / notification (toast or phone banner), info / warn / critical |
+| Card from Image | `ShortsCardFromImage` | ShortsKit/Cards | Any IMAGE (+ MASK) as a card for Animated Icons |
+| Run Timer | `ShortsRunTimer` | ShortsKit/Cards | Clock badge that runs between two words ('FRI 23:00', 'billed: 37h'), or a static card |
+| Invoice Card | `ShortsInvoiceCard` | ShortsKit/Cards | Invoice lines appear on their words, then the total and a PAST DUE stamp |
+| Before / After Card | `ShortsBeforeAfterCard` | ShortsKit/Cards | Two values side by side; AFTER fades in or the divider sweeps on a word |
+| Checklist Card | `ShortsChecklistCard` | ShortsKit/Cards | 3-5 items, each box ticks on its word |
+| Series + Progress | `ShortsSeriesProgress` | ShortsKit/Cards | Series / episode pill and a chapter progress bar over the whole clip |
+| Team Chat Card | `ShortsTeamChat` | ShortsKit/Cards | 2-4 chat bubbles that pop in on their words |
 
-Inputs and outputs are listed per node in the [Sequences and words](#sequences-and-words), [Captions](#captions) and [Motion](#motion) sections below.
+Inputs and outputs are listed per node in the [Sequences and words](#sequences-and-words), [Captions](#captions), [Motion](#motion) and [Cards](#cards) sections below.
 
 ## Requirements
 
@@ -399,6 +411,29 @@ The pack ships no icons; put your own PNGs in `input/icons` (or add folders to `
 
 `bars_json`: 1–3 bars, each `{"label", "value", "suffix", "prefix", "decimals", "color"}`, or a fixed `"amount"` string instead of the counting number. Bars fill to `value / max_value` over `fill_duration`, `stagger` seconds apart, on a white rounded card (`panel`). Layout: `panel_width` (% of width), `bar_height`, `gap`, `corner_radius`. Default colours: ink `#14141C`, track `#E6E6EA`, green `#2EAA5A`, red `#E5484D`.
 
+## Cards
+
+All cards share the Vera look: Poppins, white face, ink outline with a white rim, a hard offset shadow, and an accent colour (`accent`: `auto` = the card's default, or `yellow`, `green`, `red`, `ink`, `white`, `#RRGGBB`). Sizes are designed for a 1080-wide canvas and follow the canvas width. Optional `icon` fields take an icon from the icon folders (`fa-server-plate`) or an emoji (`emoji:🔥`); emoji need a colour emoji font on the machine (Segoe UI Emoji on Windows), otherwise the icon is skipped with a warning.
+
+### Static cards and Animated Icons
+
+Story Card and Alert Card output `image` + `mask` (the trimmed card, `mask` = opacity, 1 = card) and `card` (type `SHORTS_CARD`). Connect `card` to one of the four new `card_1`..`card_4` inputs of **Animated Icons**: the card then shows first in the editor's icon picker as `card:1`..`card:4` with a thumbnail, and is placed, timed and animated like an icon (`"icon": "card:1"` in `timeline_json`). Without a `size`, the card keeps its own width. Run Timer also has a `card` output, and **Card from Image** turns any picture into a card (keep `invert_mask` on for Load Image masks, where 1 = transparent).
+
+### Motion cards
+
+Run Timer, Invoice, Before / After, Checklist, Series + Progress and Team Chat output `composite` / `overlay` / `mask` and take the same optional inputs as Cost Bar and Counter: `images`, `overlay_outputs`, `words`, `start_word`, `end_word`. Placement: `x`, `y` (centre, % of the canvas), `scale`, `anim_in` (pop, slide, drop, fade, none) and `anim_out` (fade, shrink, slide, none) with the Animated Icons easing. Default positions sit inside the TikTok safe zone: below the top 240 px, above Vera's head (~880 px), away from the right rail. Every word field uses the fuzzy lookup (closest word + a warning on the node); without a connected transcript, word fields are ignored with a warning and the seconds widgets are used.
+
+| Card | Content | Timing |
+| --- | --- | --- |
+| Run Timer | `start_clock` (`FRI 23:00`), `hours`, `label` (`billed: {h}h`) | clock runs from `start_word` to `end_word` (or `count_duration`); `hold_word` = when it leaves; `mode = static` gives one card image |
+| Invoice Card | `header`, `meta_left/right`, `lines` (`Control planes x14 = $1,022 @ control`), `total`, `stamp_text` | each line on its `@ word` (else `line_stagger`), total on `total_word`, stamp on `stamp_word` |
+| Before / After | `title`, before / after label, value, unit; `mode` split or reveal | AFTER appears on `reveal_word` (else `reveal_delay`) |
+| Checklist | `title`, `items` (`Share clusters @ share`, 3-5 lines) | each box ticks on its word (else `tick_stagger`) |
+| Series + Progress | `series`, `episode`, `chapters` (`BILL\|FIX`) | `chapter_words` = words where chapters 2, 3... start; empty = linear over the clip |
+| Team Chat | `messages` (`A: did you see the invoice? @ invoice`, 2-4 lines) | each bubble on its word (else `bubble_stagger`) |
+
+[`examples/cards_workflow.json`](examples/cards_workflow.json) chains Load Sequence (ep04/s03), Fix Words (`built=billed`), Story + Alert cards, Animated Icons (cards), Invoice, Checklist, Series + Progress and Save mp4. It is generated by [`examples/build_cards_workflow.py`](examples/build_cards_workflow.py); [`docs/build_cards_sheet.py`](docs/build_cards_sheet.py) renders `docs/cards.png` with the node code.
+
 ### Example workflows
 
 The `animated_*`, `kinetic_text` and `cost_bar` workflows in [`examples/`](examples) are Load Video, node, Video Combine graphs. They are generated by [`examples/build_motion_examples.py`](examples/build_motion_examples.py) (`python examples/build_motion_examples.py [words.json]`). [`sequence_pipeline_workflow.json`](examples/sequence_pipeline_workflow.json) is generated by [`examples/build_sequence_pipeline.py`](examples/build_sequence_pipeline.py).
@@ -410,7 +445,7 @@ cd ComfyUI-ShortsKit
 python -m pytest tests
 ```
 
-The motion tests need `torch`, `numpy` and `Pillow`; without them only the caption tests run. The core code in `captions/`, `motion/` and `common/` does not import ComfyUI; the `nodes.py` files are the thin ComfyUI wrappers and the root `__init__.py` registers all three groups. Modules use relative imports, so the folder must be imported as a package (which ComfyUI does). `python shortskit_cli.py --help` runs the caption CLI without ComfyUI.
+The motion tests need `torch`, `numpy` and `Pillow`; without them only the caption tests run. The core code in `captions/`, `motion/`, `cards/` and `common/` does not import ComfyUI; the `nodes.py` files are the thin ComfyUI wrappers and the root `__init__.py` registers all four groups. Modules use relative imports, so the folder must be imported as a package (which ComfyUI does). `python shortskit_cli.py --help` runs the caption CLI without ComfyUI.
 
 ## Credits and licences
 

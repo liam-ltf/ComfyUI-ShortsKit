@@ -27,6 +27,7 @@ import {
   widgetValue,
 } from "./shortskit_shared.js";
 import { DEFAULT_PARAMS, itemState } from "./shortskit_anim.js";
+import { cardEntries, isCardName } from "./shortskit_cards.js";
 import {
   findWordIndex,
   liveItem,
@@ -110,6 +111,9 @@ function setupIconsEditor(node) {
     pick: null,
     icons: [],
     iconMap: new Map(),
+    cards: [],
+    cardMap: new Map(),
+    cardKey: "",
     images: new Map(),
     sequence: null,
     seqKey: "",
@@ -306,12 +310,31 @@ function setupIconsEditor(node) {
     renderAll();
   }
 
+  // Cards connected to card_1..card_4 (thumbnails rendered by /shortskit/card_render from the
+  // upstream card node's widgets; re-rendered when those widgets change).
+  function refreshCards() {
+    const entries = cardEntries(node, upstreamNode);
+    const key = JSON.stringify(entries);
+    if (key === state.cardKey) {
+      return;
+    }
+    state.cardKey = key;
+    state.cards = entries;
+    state.cardMap = new Map(entries.map((entry) => [entry.name, entry]));
+    renderAll();
+  }
+
   function iconImage(name) {
-    const icon = state.iconMap.get(String(name || "").replace(/\.png$/i, ""));
-    if (!icon) {
+    let url = null;
+    if (isCardName(name)) {
+      url = state.cardMap.get(String(name))?.url || null;
+    } else {
+      const icon = state.iconMap.get(String(name || "").replace(/\.png$/i, ""));
+      url = icon ? iconUrl(icon.dir, icon.file) : null;
+    }
+    if (!url) {
       return null;
     }
-    const url = iconUrl(icon.dir, icon.file);
     let img = state.images.get(url);
     if (!img) {
       img = new Image();
@@ -831,7 +854,14 @@ function setupIconsEditor(node) {
         openPicker(index);
       };
       const name = el("div", "flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", item.icon);
-      if (!state.iconMap.has(String(item.icon).replace(/\.png$/i, "")) && state.icons.length) {
+      if (isCardName(item.icon)) {
+        const entry = state.cardMap.get(String(item.icon));
+        name.textContent = entry ? `${item.icon} · ${entry.label}` : item.icon;
+        if (!entry) {
+          name.style.color = "#ff8a80";
+          name.title = `Connect a card to ${String(item.icon).replace(":", "_")}`;
+        }
+      } else if (!state.iconMap.has(String(item.icon).replace(/\.png$/i, "")) && state.icons.length) {
         name.style.color = "#ff8a80";
         name.title = "Icon not found in the icon folder";
       }
@@ -913,8 +943,34 @@ function setupIconsEditor(node) {
   function renderPicker() {
     pickerGrid.textContent = "";
     const filter = pickerFilter.value.trim().toLowerCase();
+    const cards = state.cards.filter((card) => !filter || `${card.name} ${card.label}`.toLowerCase().includes(filter));
+    for (const card of cards) {
+      const cell = el("button", "display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;background:#2d2a1c;border:1px solid #7a6a2a;border-radius:6px;");
+      let thumbImg = null;
+      if (card.url) {
+        thumbImg = el("img", "width:56px;height:36px;object-fit:contain;");
+        thumbImg.src = card.url;
+        cell.appendChild(thumbImg);
+      } else {
+        cell.appendChild(el("div", "width:56px;height:36px;display:flex;align-items:center;justify-content:center;font-size:10px;opacity:0.8;", "image"));
+      }
+      cell.appendChild(el("div", "font-size:9px;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;", card.name));
+      cell.title = `${card.name}: ${card.label}`;
+      cell.onclick = () => {
+        const item = state.items[state.pickerFor];
+        if (item) {
+          item.icon = card.name;
+          // Cards keep their own width by default (set it explicitly so preview and render agree).
+          const img = thumbImg && thumbImg.naturalWidth ? thumbImg : iconImage(card.name);
+          item.size = img && img.naturalWidth ? img.naturalWidth : Math.max(Number(item.size) || 0, 600);
+        }
+        picker.style.display = "none";
+        commit();
+      };
+      pickerGrid.appendChild(cell);
+    }
     const shown = state.icons.filter((icon) => !filter || icon.name.toLowerCase().includes(filter));
-    if (!shown.length) {
+    if (!shown.length && !cards.length) {
       pickerGrid.appendChild(el("div", "opacity:0.7;font-size:11px;", state.icons.length ? "No match." : "No icons in the icon folder."));
     }
     for (const icon of shown) {
@@ -997,6 +1053,7 @@ function setupIconsEditor(node) {
     chainCallback(iconDir, "callback", () => loadIcons());
   }
   chainCallback(node, "onConnectionsChange", () => setTimeout(() => {
+    refreshCards();
     loadWords(false);
     checkSequence(false);
     renderAll();
@@ -1014,6 +1071,7 @@ function setupIconsEditor(node) {
     }
     loadWords(false);
     checkSequence(false);
+    refreshCards();
   }, 1500);
   chainCallback(node, "onRemoved", () => {
     clearInterval(node._shortskitPoll);
@@ -1025,6 +1083,7 @@ function setupIconsEditor(node) {
   }
   readTimeline();
   setTimeout(() => {
+    refreshCards();
     loadIcons();
     loadWords(true);
     checkSequence(true);

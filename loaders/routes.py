@@ -118,6 +118,15 @@ def register_routes() -> bool:
         return web.json_response(await _off_loop(api.icons_preview, body.get("timeline", "[]"),
                                                  body.get("words"), body.get("clip_end")))
 
+    @routes.get("/shortskit/card_render")
+    async def get_card_render(request):
+        q = request.rel_url.query
+        try:
+            data = await _off_loop(api.card_png, q.get("node", ""), q.get("params", "{}"))
+        except Exception as exc:
+            return _err(exc)
+        return web.Response(body=data, content_type="image/png", headers={"Cache-Control": "max-age=60"})
+
     @routes.post("/shortskit/upload_words")
     async def upload_words(request):
         try:

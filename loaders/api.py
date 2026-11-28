@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -203,3 +204,36 @@ def icons_preview(timeline: Any, words: Any = None, clip_end: Any = None) -> dic
     except Exception as exc:  # shown in the editor, never raised to the server
         return {"items": [], "warnings": warnings, "error": str(exc)}
     return {"items": [item_to_dict(it) for it in items], "warnings": list(dict.fromkeys(warnings)), "error": ""}
+
+
+# ---- card thumbnails ---------------------------------------------------------------
+
+_CARD_PNG_CACHE: "OrderedDict[str, bytes]" = OrderedDict()
+_CARD_PNG_MAX = 48
+
+
+def card_png(node_class: str, params: Any) -> bytes:
+    """PNG of a card node's final state from its widget values (editor picker / preview)."""
+    import io
+    import json
+
+    from ..cards.build import FINAL, final_card
+
+    if node_class not in FINAL:
+        raise KeyError(f"'{node_class}' is not a card node")
+    if isinstance(params, str):
+        params = json.loads(params) if params.strip() else {}
+    if not isinstance(params, dict):
+        raise ValueError("params must be a JSON object")
+    key = node_class + "|" + json.dumps(params, sort_keys=True, ensure_ascii=False, default=str)
+    hit = _CARD_PNG_CACHE.get(key)
+    if hit is not None:
+        _CARD_PNG_CACHE.move_to_end(key)
+        return hit
+    buf = io.BytesIO()
+    final_card(node_class, params).save(buf, "PNG")
+    data = buf.getvalue()
+    _CARD_PNG_CACHE[key] = data
+    while len(_CARD_PNG_CACHE) > _CARD_PNG_MAX:
+        _CARD_PNG_CACHE.popitem(last=False)
+    return data

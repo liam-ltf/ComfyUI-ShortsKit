@@ -1,0 +1,1181 @@
+{
+  "id": "43d7f1d2-5204-47ef-82dd-3bddf27ec8c5",
+  "revision": 0,
+  "last_node_id": 17,
+  "last_link_id": 18,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        20,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "LOAD SEQUENCE\nPick the episode and sequence (output/vera/sequences/<ep>/); take = latest. Outputs frames, audio, fps and the timed words used by every card below. Press 'refresh lists' after rendering new sequences."
+      ],
+      "title": "Note - Load Sequence",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 0
+    },
+    {
+      "id": 2,
+      "type": "ShortsLoadSequence",
+      "pos": [
+        20,
+        300
+      ],
+      "size": [
+        400,
+        360
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "links": [
+            17
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "links": [
+            9,
+            11,
+            13,
+            15,
+            18
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "frame_count",
+          "localized_name": "frame_count",
+          "type": "INT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "links": [
+            1
+          ],
+          "slot_index": 4
+        },
+        {
+          "name": "video_path",
+          "localized_name": "video_path",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsLoadSequence"
+      },
+      "widgets_values": [
+        "ep04",
+        "s03",
+        "latest",
+        "auto",
+        0
+      ],
+      "title": "Load Sequence",
+      "order": 1
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        460,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "FIX WORDS\nCorrects transcription mistakes and keeps the timings: built=billed. Every card after this times itself on the fixed words."
+      ],
+      "title": "Note - Fix Words",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 2
+    },
+    {
+      "id": 4,
+      "type": "ShortsFixWords",
+      "pos": [
+        460,
+        300
+      ],
+      "size": [
+        400,
+        300
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "links": [
+            8,
+            10,
+            12,
+            14
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "transcript",
+          "localized_name": "transcript",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsFixWords"
+      },
+      "widgets_values": [
+        "built=billed"
+      ],
+      "title": "Fix Words",
+      "order": 3
+    },
+    {
+      "id": 5,
+      "type": "Note",
+      "pos": [
+        900,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "STORY CARD + ALERT CARD\nStatic cards (image + mask + card). Edit the texts, layout, severity and accent (auto, yellow, green, red or #RRGGBB). Their 'card' output goes to Animated Icons as card_1 / card_2, where they are placed and timed like icons."
+      ],
+      "title": "Note - Static cards",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 4
+    },
+    {
+      "id": 6,
+      "type": "ShortsStoryCard",
+      "pos": [
+        900,
+        300
+      ],
+      "size": [
+        400,
+        330
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "localized_name": "image",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "card",
+          "localized_name": "card",
+          "type": "SHORTS_CARD",
+          "links": [
+            2
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsStoryCard"
+      },
+      "widgets_values": [
+        "number",
+        "machines",
+        "42",
+        "billed by the hour",
+        "",
+        "auto",
+        840,
+        1.0
+      ],
+      "title": "Story Card",
+      "order": 5
+    },
+    {
+      "id": 7,
+      "type": "ShortsAlertCard",
+      "pos": [
+        900,
+        680
+      ],
+      "size": [
+        400,
+        330
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "image",
+          "localized_name": "image",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 0
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "card",
+          "localized_name": "card",
+          "type": "SHORTS_CARD",
+          "links": [
+            3
+          ],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsAlertCard"
+      },
+      "widgets_values": [
+        "Capacity plan",
+        "3 nodes each",
+        "just in case",
+        "warn",
+        "toast",
+        "",
+        "auto",
+        840,
+        1.0
+      ],
+      "title": "Alert Card",
+      "order": 6
+    },
+    {
+      "id": 8,
+      "type": "Note",
+      "pos": [
+        1340,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "ANIMATED ICONS WITH CARDS\nIn the editor's icon picker, connected cards appear first as card:1, card:2 with a thumbnail. Click a word chip to add one, drag it on the frame, set in/idle/out. Alert on 'three' -> '42', Story card on '42' -> 'control'."
+      ],
+      "title": "Note - Animated Icons (cards)",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 7
+    },
+    {
+      "id": 9,
+      "type": "ShortsAnimatedIcons",
+      "pos": [
+        1340,
+        300
+      ],
+      "size": [
+        480,
+        900
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 9
+        },
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 4,
+          "shape": 7
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 8,
+          "shape": 7
+        },
+        {
+          "name": "card_1",
+          "localized_name": "card_1",
+          "type": "SHORTS_CARD",
+          "link": 2,
+          "shape": 7
+        },
+        {
+          "name": "card_2",
+          "localized_name": "card_2",
+          "type": "SHORTS_CARD",
+          "link": 3,
+          "shape": 7
+        },
+        {
+          "name": "card_3",
+          "localized_name": "card_3",
+          "type": "SHORTS_CARD",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "card_4",
+          "localized_name": "card_4",
+          "type": "SHORTS_CARD",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            5
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsAnimatedIcons"
+      },
+      "widgets_values": [
+        "[\n  {\"icon\": \"card:2\", \"word\": \"three\", \"end_word\": \"42\", \"x\": 50, \"y\": 30, \"in\": \"slide\", \"from\": \"top\", \"idle\": \"none\", \"out\": \"fade\"},\n  {\"icon\": \"card:1\", \"word\": \"42\", \"end_word\": \"control\", \"x\": 50, \"y\": 32, \"in\": \"pop\", \"idle\": \"float\", \"out\": \"shrink\"}\n]",
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        "auto",
+        true,
+        "",
+        false
+      ],
+      "title": "Animated Icons (cards)",
+      "order": 8
+    },
+    {
+      "id": 10,
+      "type": "Note",
+      "pos": [
+        1860,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "INVOICE CARD\nOne line per row: 'label xQTY = amount @ word'. Each line appears on its word, the total on total_word, the PAST DUE stamp on stamp_word. Appears on 'control', leaves on 'single'."
+      ],
+      "title": "Note - Invoice Card",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 9
+    },
+    {
+      "id": 11,
+      "type": "ShortsInvoiceCard",
+      "pos": [
+        1860,
+        300
+      ],
+      "size": [
+        400,
+        760
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 11
+        },
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 5,
+          "shape": 7
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 10,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsInvoiceCard"
+      },
+      "widgets_values": [
+        "CLOUD INVOICE",
+        "MON 9:00",
+        "INV-04",
+        "Control planes x14 = $1,022 @ control\nMachines x42 = $3,780 @ billed\nLoad balancers x6 = $414 @ hour",
+        "$5,216",
+        "hour",
+        "PAST DUE",
+        "before",
+        0.45,
+        "auto",
+        780,
+        50.0,
+        32.8,
+        0.8,
+        "pop",
+        "fade",
+        0.3,
+        -1.0,
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        false,
+        "control",
+        "single"
+      ],
+      "title": "Invoice Card",
+      "order": 10
+    },
+    {
+      "id": 12,
+      "type": "Note",
+      "pos": [
+        2300,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "CHECKLIST CARD\n3-5 items, 'label @ word': each box ticks on its word (single, app, runs). Appears on 'single'."
+      ],
+      "title": "Note - Checklist Card",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 11
+    },
+    {
+      "id": 13,
+      "type": "ShortsChecklistCard",
+      "pos": [
+        2300,
+        300
+      ],
+      "size": [
+        400,
+        640
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 13
+        },
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 6,
+          "shape": 7
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 12,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            7
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsChecklistCard"
+      },
+      "widgets_values": [
+        "FIXES",
+        "Share clusters @ single\nCap idle nodes @ app\nAutoscale to zero @ runs",
+        0.6,
+        "auto",
+        840,
+        50.0,
+        32.0,
+        1.0,
+        "pop",
+        "fade",
+        0.3,
+        -1.0,
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        false,
+        "single",
+        ""
+      ],
+      "title": "Checklist Card",
+      "order": 12
+    },
+    {
+      "id": 14,
+      "type": "Note",
+      "pos": [
+        2740,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "SERIES + PROGRESS\nSeries pill and chapter bar for the whole clip, just below the TikTok top band. chapter_words = where FIX starts ('single'); empty = linear progress."
+      ],
+      "title": "Note - Series + Progress",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 13
+    },
+    {
+      "id": 15,
+      "type": "ShortsSeriesProgress",
+      "pos": [
+        2740,
+        300
+      ],
+      "size": [
+        400,
+        600
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 15
+        },
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 7,
+          "shape": 7
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 14,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            16
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsSeriesProgress"
+      },
+      "widgets_values": [
+        "Vera the CTO",
+        "ep04",
+        "BILL|FIX",
+        "single",
+        "auto",
+        520,
+        50.0,
+        16.0,
+        1.0,
+        "fade",
+        "none",
+        0.0,
+        -1.0,
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        false,
+        "",
+        ""
+      ],
+      "title": "Series + Progress",
+      "order": 14
+    },
+    {
+      "id": 16,
+      "type": "Note",
+      "pos": [
+        3180,
+        40
+      ],
+      "size": [
+        400,
+        170
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "EXPORT\nSaves an H.264 mp4 with the sequence audio at the sequence fps.\nOutput: output/ShortsKit/cards_XXXXX.mp4. Tweak: crf (lower = better quality)."
+      ],
+      "title": "Note - Export",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 15
+    },
+    {
+      "id": 17,
+      "type": "VHS_VideoCombine",
+      "pos": [
+        3180,
+        300
+      ],
+      "size": [
+        400,
+        600
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 16
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "link": 17,
+          "shape": 7
+        },
+        {
+          "name": "meta_batch",
+          "localized_name": "meta_batch",
+          "type": "VHS_BatchManager",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "vae",
+          "localized_name": "vae",
+          "type": "VAE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "frame_rate",
+          "localized_name": "frame_rate",
+          "type": "FLOAT",
+          "widget": {
+            "name": "frame_rate"
+          },
+          "link": 18
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Filenames",
+          "localized_name": "Filenames",
+          "type": "VHS_FILENAMES",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_VideoCombine"
+      },
+      "widgets_values": {
+        "frame_rate": 25,
+        "loop_count": 0,
+        "filename_prefix": "ShortsKit/cards",
+        "format": "video/h264-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 19,
+        "save_metadata": true,
+        "trim_to_audio": false,
+        "pingpong": false,
+        "save_output": true,
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {}
+        }
+      },
+      "title": "Save mp4",
+      "order": 16
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      4,
+      4,
+      0,
+      "WORDS"
+    ],
+    [
+      2,
+      6,
+      2,
+      9,
+      3,
+      "SHORTS_CARD"
+    ],
+    [
+      3,
+      7,
+      2,
+      9,
+      4,
+      "SHORTS_CARD"
+    ],
+    [
+      4,
+      2,
+      0,
+      9,
+      1,
+      "IMAGE"
+    ],
+    [
+      5,
+      9,
+      0,
+      11,
+      1,
+      "IMAGE"
+    ],
+    [
+      6,
+      11,
+      0,
+      13,
+      1,
+      "IMAGE"
+    ],
+    [
+      7,
+      13,
+      0,
+      15,
+      1,
+      "IMAGE"
+    ],
+    [
+      8,
+      4,
+      0,
+      9,
+      2,
+      "WORDS"
+    ],
+    [
+      9,
+      2,
+      2,
+      9,
+      0,
+      "FLOAT"
+    ],
+    [
+      10,
+      4,
+      0,
+      11,
+      2,
+      "WORDS"
+    ],
+    [
+      11,
+      2,
+      2,
+      11,
+      0,
+      "FLOAT"
+    ],
+    [
+      12,
+      4,
+      0,
+      13,
+      2,
+      "WORDS"
+    ],
+    [
+      13,
+      2,
+      2,
+      13,
+      0,
+      "FLOAT"
+    ],
+    [
+      14,
+      4,
+      0,
+      15,
+      2,
+      "WORDS"
+    ],
+    [
+      15,
+      2,
+      2,
+      15,
+      0,
+      "FLOAT"
+    ],
+    [
+      16,
+      15,
+      0,
+      17,
+      0,
+      "IMAGE"
+    ],
+    [
+      17,
+      2,
+      1,
+      17,
+      1,
+      "AUDIO"
+    ],
+    [
+      18,
+      2,
+      2,
+      17,
+      4,
+      "FLOAT"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Load Sequence",
+      "bounding": [
+        0,
+        0,
+        440,
+        1240
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Fix Words",
+      "bounding": [
+        440,
+        0,
+        440,
+        1240
+      ],
+      "color": "#8a5a9e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Static cards",
+      "bounding": [
+        880,
+        0,
+        440,
+        1240
+      ],
+      "color": "#b58b2a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Animated Icons (cards)",
+      "bounding": [
+        1320,
+        0,
+        520,
+        1240
+      ],
+      "color": "#3f8f8f",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "Invoice Card",
+      "bounding": [
+        1840,
+        0,
+        440,
+        1240
+      ],
+      "color": "#a1309b",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 6,
+      "title": "Checklist Card",
+      "bounding": [
+        2280,
+        0,
+        440,
+        1240
+      ],
+      "color": "#3f8f5a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 7,
+      "title": "Series + Progress",
+      "bounding": [
+        2720,
+        0,
+        440,
+        1240
+      ],
+      "color": "#88a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 8,
+      "title": "Export",
+      "bounding": [
+        3160,
+        0,
+        440,
+        1240
+      ],
+      "color": "#b06634",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.45,
+      "offset": [
+        40,
+        40
+      ]
+    },
+    "info": "Load Sequence -> Fix Words -> Story + Alert cards -> Animated Icons (cards) -> Invoice -> Checklist -> Series + Progress -> Save mp4."
+  },
+  "version": 0.4
+}

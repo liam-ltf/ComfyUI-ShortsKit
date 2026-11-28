@@ -24,6 +24,15 @@ EXPECTED_KEYS = {
     "ShortsAnimatedCounter",
     "ShortsKineticText",
     "ShortsCostBar",
+    "ShortsStoryCard",
+    "ShortsAlertCard",
+    "ShortsCardFromImage",
+    "ShortsRunTimer",
+    "ShortsInvoiceCard",
+    "ShortsBeforeAfterCard",
+    "ShortsChecklistCard",
+    "ShortsSeriesProgress",
+    "ShortsTeamChat",
 }
 
 
@@ -59,6 +68,9 @@ def test_categories(pack):
         assert cats[key] == "ShortsKit/Motion"
     for key in ("ShortsLoadSequence", "ShortsLoadWords", "ShortsFixWords"):
         assert cats[key] == "ShortsKit/IO"
+    for key in ("ShortsStoryCard", "ShortsAlertCard", "ShortsCardFromImage", "ShortsRunTimer", "ShortsInvoiceCard",
+                "ShortsBeforeAfterCard", "ShortsChecklistCard", "ShortsSeriesProgress", "ShortsTeamChat"):
+        assert cats[key] == "ShortsKit/Cards"
 
 
 def test_bundled_fonts_exist():
