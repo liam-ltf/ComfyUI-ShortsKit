@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-shortscaptions"
-description = "TikTok / CapCut-style word-highlight captions (ASS) for ComfyUI, plus a standalone CLI."
-version = "0.1.0"
+description = "TikTok / CapCut-style word-highlight captions for ComfyUI: Burn Captions with a visual editor and preview, plus a CLI."
+version = "0.3.1"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"
 dependencies = []

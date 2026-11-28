@@ -72,3 +72,30 @@ def preset_summary(name: str, path: str | Path | None = None) -> str:
     item = load_presets_file(path)[name]
     desc = item.get("description") or ""
     return f"{item.get('name', name)}" + (f" — {desc}" if desc else "")
+
+
+def presets_for_frontend(path: str | Path | None = None) -> dict[str, Any]:
+    """JSON-serialisable preset catalog for the visual editor (name + resolved style)."""
+    names = list_presets(path)
+    catalog = load_presets_file(path)
+    items: list[dict[str, Any]] = []
+    for name in names:
+        raw = catalog[name]
+        style = CaptionStyle.from_dict(raw)
+        items.append(
+            {
+                "name": name,
+                "id": raw.get("id") or "",
+                "description": raw.get("description") or "",
+                "style": style.to_dict(),
+            }
+        )
+    return {"presets": items}
+
+
+def write_frontend_presets(dest: str | Path | None = None) -> Path:
+    """Write web/presets.json next to the pack (or to dest)."""
+    out = Path(dest) if dest else _REPO_ROOT / "web" / "presets.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(presets_for_frontend(), indent=2) + "\n", encoding="utf-8")
+    return out

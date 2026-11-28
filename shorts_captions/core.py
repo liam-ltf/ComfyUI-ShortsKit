@@ -130,8 +130,56 @@ def _highlight_close() -> str:
     return r"\r"
 
 
+def _pos_tags(style: CaptionStyle) -> str:
+    """Emit \\pos when the line is not horizontally centred (pos_x_pct != 50)."""
+    if abs(float(style.pos_x_pct) - 50.0) < 1e-6:
+        return ""
+    x, y = style.alignment_point()
+    return f"\\pos({x},{y})"
+
+
+def caption_line_at(
+    words: Sequence[Word],
+    style: CaptionStyle | None = None,
+    at_time: float | None = None,
+) -> tuple[str, float, float]:
+    """Return (display_text, start, end) of the group at at_time, or the first group.
+
+    If no group covers at_time, the first caption line is used.
+    """
+    style = style or CaptionStyle()
+    groups = group_words(
+        list(words),
+        min_words=style.min_words,
+        max_words=style.max_words,
+        max_chars=style.max_chars,
+        pause_gap=style.pause_gap,
+    )
+    if not groups:
+        return ("SAMPLE CAPTION", 0.0, 0.0)
+    chosen = groups[0]
+    if at_time is not None:
+        t = float(at_time)
+        found = False
+        for i, group in enumerate(groups):
+            start = float(group[0].start)
+            end_last = float(group[-1].end) + max(0.0, float(style.hold_last))
+            if i + 1 < len(groups):
+                end_last = min(end_last, float(groups[i + 1][0].start))
+            if start <= t < end_last or (abs(t - start) < 1e-9):
+                chosen = group
+                found = True
+                break
+        if not found:
+            chosen = groups[0]
+    text = " ".join(style.apply_case(w.text) for w in chosen)
+    start = float(chosen[0].start)
+    end = float(chosen[-1].end) + max(0.0, float(style.hold_last))
+    return (text, start, end)
+
+
 def _line_prefix(style: CaptionStyle, *, new_group: bool) -> str:
-    tags = ""
+    tags = _pos_tags(style)
     if (
         new_group
         and style.animation == "pop"

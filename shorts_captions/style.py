@@ -101,6 +101,7 @@ class CaptionStyle:
     margin_r: int = 70
     margin_v: int | None = None
     anchor_pct: float = 78.0
+    pos_x_pct: float = 50.0  # horizontal centre of the line, 0 = left, 50 = centre
     letter_case: str = "as_is"  # as_is | upper | lower
     min_words: int = 2
     max_words: int = 4
@@ -120,16 +121,25 @@ class CaptionStyle:
     pop_scale: int = 114
     fade_ms: int = 80
 
-    def resolved_margin_v(self) -> int:
-        if self.margin_v is not None and int(self.margin_v) >= 0:
-            return int(self.margin_v)
-        line_h = int(
+    def line_height(self) -> int:
+        """Approximate line height in PlayRes pixels (font + box/outline)."""
+        return int(
             self.font_size * 1.2
             + (self.box_padding * 2 if self.box else self.outline * 2)
         )
+
+    def resolved_margin_v(self) -> int:
+        if self.margin_v is not None and int(self.margin_v) >= 0:
+            return int(self.margin_v)
         top = self.play_res_y * (float(self.anchor_pct) / 100.0)
-        bottom = top + line_h
+        bottom = top + self.line_height()
         return max(0, int(round(self.play_res_y - bottom)))
+
+    def alignment_point(self) -> tuple[int, int]:
+        """ASS Alignment 2 (bottom-centre) point in PlayRes pixels."""
+        x = int(round(self.play_res_x * float(self.pos_x_pct) / 100.0))
+        y = int(round(self.play_res_y * float(self.anchor_pct) / 100.0 + self.line_height()))
+        return x, y
 
     def apply_case(self, text: str) -> str:
         mode = (self.letter_case or "as_is").lower()
@@ -174,8 +184,9 @@ def apply_overrides(base: CaptionStyle, **overrides: Any) -> CaptionStyle:
     """Return a copy of base with any provided, non-unset overrides applied.
 
     Numeric overrides of 0 (font_size, max_words, anchor_pct) or -1
-    (outline, shadow, box_opacity, box_padding) are treated as unset so
-    a ComfyUI widget can default to "use the preset".
+    (outline, shadow, box_opacity, box_padding, pos_x_pct) are treated
+    as unset so a ComfyUI widget can default to "use the preset".
+    pos_x_pct uses -1 as unset because 0 is a valid left-edge position.
     """
     current = base.to_dict()
     bool_fields = {"bold", "italic", "box", "glow", "auto_keywords_numbers"}
@@ -190,6 +201,7 @@ def apply_overrides(base: CaptionStyle, **overrides: Any) -> CaptionStyle:
         "spacing",
         "hold_last",
         "keyword_scale",
+        "pos_x_pct",
     }
     zero_unset = {"font_size", "max_words", "min_words", "max_chars", "anchor_pct", "pop_scale", "fade_ms"}
 

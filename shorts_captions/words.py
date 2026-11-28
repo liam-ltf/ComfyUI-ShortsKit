@@ -287,3 +287,36 @@ def compute_offsets(durations: Sequence[float], crossfade: float = 0.0) -> list[
 
 def apply_offsets(words: Iterable[Word], offset: float) -> list[Word]:
     return [w.shifted(offset) for w in words]
+
+
+def parse_words_json(text: str) -> list[Word]:
+    """Parse a words.json document from a string (not a file path)."""
+    if not text or not str(text).strip():
+        return []
+    data = json.loads(str(text))
+    return load_words(data)
+
+
+def resolve_caption_words(
+    words_spec: str = "",
+    words_json: str = "",
+    *,
+    offset: float = 0.0,
+) -> list[Word]:
+    """Collect words from path:offset spec lines and/or a JSON document string.
+
+    Per-path offsets from the spec are applied first; `offset` is then added
+    to every word (the interactive node's time_offset widget).
+    """
+    collected: list[Word] = []
+    spec = (words_spec or "").strip()
+    if spec:
+        for path, item_offset in parse_words_spec(spec):
+            collected.extend(apply_offsets(merge_tokens(load_words(path)), float(item_offset)))
+    payload = (words_json or "").strip()
+    if payload:
+        collected.extend(merge_tokens(parse_words_json(payload)))
+    collected.sort(key=lambda w: (w.start, w.end))
+    if offset:
+        collected = apply_offsets(collected, float(offset))
+    return collected

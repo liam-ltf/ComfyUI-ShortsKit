@@ -15,4 +15,16 @@ try:
 except ImportError:  # loaded outside a package (tests, some ComfyUI loaders)
     from nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+WEB_DIRECTORY = "./web"
+
+try:
+    from .shorts_captions_routes import register_routes
+except ImportError:
+    from shorts_captions_routes import register_routes
+
+try:
+    register_routes()
+except Exception:
+    pass
+
+__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

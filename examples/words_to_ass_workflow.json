@@ -104,7 +104,7 @@
   "groups": [],
   "config": {},
   "extra": {
-    "info": "Example: Words JSON to ASS -> Burn ASS Subtitles. Point words_spec and video_path at your files. Clone ComfyUI-ShortsCaptions into custom_nodes before opening."
+    "info": "Example: Words JSON to ASS -> Burn ASS Subtitles. Point words_spec and video_path at your files. Legacy file-based example (Words JSON to ASS + Burn ASS Subtitles). Prefer examples/burn_captions_workflow.json for the interactive Burn Captions node."
   },
   "version": 0.4
 }
