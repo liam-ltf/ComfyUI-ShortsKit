@@ -18,10 +18,10 @@ from shortskit.captions.style import CaptionStyle, apply_overrides
 from shortskit.captions.words import Word
 
 
-def test_version_is_0_4_0():
-    assert __version__ == "0.4.0"
+def test_version_is_0_5_0():
+    assert __version__ == "0.5.0"
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
-    assert 'version = "0.4.0"' in pyproject.read_text(encoding="utf-8")
+    assert 'version = "0.5.0"' in pyproject.read_text(encoding="utf-8")
 
 
 def test_web_directory_exported():

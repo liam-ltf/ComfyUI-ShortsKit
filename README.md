@@ -1,7 +1,8 @@
 # ComfyUI-ShortsKit
 
-A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vertical shorts (TikTok, Reels, YouTube Shorts). It bundles two groups of nodes that work on the same video graph:
+A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vertical shorts (TikTok, Reels, YouTube Shorts). It bundles three groups of nodes that work on the same video graph:
 
+- **IO**: load a rendered sequence by name (frames, audio, fps and its timed transcript) and fix mis-heard words, without typing file paths.
 - **Captions**: TikTok / CapCut-style word-highlight captions burned in with ffmpeg/libass, with a visual editor on the node to place them.
 - **Motion**: an animated zoom, keyword-timed icons, a counter, kinetic text and a cost bar.
 
@@ -15,6 +16,9 @@ A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vert
 
 | Node | Key | Category | What it does |
 | --- | --- | --- | --- |
+| Load Sequence | `ShortsLoadSequence` | ShortsKit/IO | Pick an episode and sequence from dropdowns; outputs frames, audio, fps, frame count and WORDS |
+| Load Words | `ShortsLoadWords` | ShortsKit/IO | Pick (or upload) a words.json; outputs WORDS |
+| Fix Words | `ShortsFixWords` | ShortsKit/IO | Correct transcript words (`built=billed`) while keeping their timings |
 | Burn Captions | `BurnCaptions` | ShortsKit/Captions | Word-highlight captions on frames + audio, with a drag-and-resize editor and single-frame preview |
 | Caption Style | `ASSStylePreset` | ShortsKit/Captions | Reusable style (preset + colours, outline, box, keywords) for Burn Captions |
 | Words JSON to ASS (Legacy) | `WordsJsonToASS` | ShortsKit/Captions/legacy | Writes a styled `.ass` file from a words.json |
@@ -25,7 +29,7 @@ A [ComfyUI](https://github.com/comfyanonymous/ComfyUI) custom node pack for vert
 | Kinetic Text | `ShortsKineticText` | ShortsKit/Motion | Slam, slide or letter-stagger text with shake and exit |
 | Cost Bar | `ShortsCostBar` | ShortsKit/Motion | 1-3 bars on a rounded card that fill one after another |
 
-Inputs and outputs are listed per node in the [Captions](#captions) and [Motion](#motion) sections below.
+Inputs and outputs are listed per node in the [Sequences and words](#sequences-and-words), [Captions](#captions) and [Motion](#motion) sections below.
 
 ## Requirements
 
@@ -39,7 +43,7 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/liam-ltf/ComfyUI-ShortsKit.git
 ```
 
-Restart ComfyUI and refresh the browser tab (the Burn Captions editor is a frontend extension in `web/`). The nodes appear under **ShortsKit/Captions** and **ShortsKit/Motion**. To update later, run `git pull` in the pack folder and restart.
+Restart ComfyUI and refresh the browser tab (the editors are frontend extensions in `web/`). The nodes appear under **ShortsKit/IO**, **ShortsKit/Captions** and **ShortsKit/Motion**. To update later, run `git pull` in the pack folder and restart.
 
 If you previously installed the separate **ComfyUI-ShortsCaptions** or **ComfyUI-ShortsMotion** packs, remove those folders: this pack contains the same nodes, and keeping both would register them twice. Node keys are unchanged, so saved workflows keep working (the editor route `/shorts_captions/presets` still exists as well).
 
@@ -49,6 +53,7 @@ Open one of the workflows in [`examples/`](examples) (drag the `.json` into Comf
 
 | Workflow | Shows |
 | --- | --- |
+| [`sequence_pipeline_workflow.json`](examples/sequence_pipeline_workflow.json) | Load Sequence → Fix Words → Burn Captions → Animated Icons → save, with WORDS wired everywhere (start here) |
 | [`burn_captions_workflow.json`](examples/burn_captions_workflow.json) | Load video, Burn Captions with the visual editor, save |
 | [`words_to_ass_workflow.json`](examples/words_to_ass_workflow.json) | Legacy file-based path: words.json to `.ass`, then burn |
 | [`animated_zoom_workflow.json`](examples/animated_zoom_workflow.json) | Push-in plus a punch-in |
@@ -58,6 +63,67 @@ Open one of the workflows in [`examples/`](examples) (drag the `.json` into Comf
 | [`cost_bar_workflow.json`](examples/cost_bar_workflow.json) | Two cost bars on a card |
 
 Captions need a word-timed JSON for the clip: see [words.json format](#wordsjson-format). [`examples/sample.words.json`](examples/sample.words.json) is a tiny one. The icons, counter, kinetic text and cost bar nodes can use the same file to time animations to spoken words.
+
+## Sequences and words
+
+The IO nodes find your renders and transcripts by name, so the rest of the graph never needs a file path.
+
+### WORDS
+
+`WORDS` is the timed transcript passed between nodes: a list of `{word, start, end}` (seconds) plus where it came from. Burn Captions and every motion node have an optional `words` input. When it is connected it wins over the older `words_spec` / `words_json` widgets (those still work, for older graphs).
+
+### Load Sequence (`ShortsLoadSequence`)
+
+| Input | What it does |
+|---|---|
+| `episode` | Folders under the sequences root (default `output/vera/sequences/`). |
+| `sequence` | Videos in that folder. `s03_00002_.mp4` is sequence `s03`, take `00002`. |
+| `take` | `latest` (the highest take number) or a specific take. |
+| `words` | `auto` loads `<words root>/<episode>/words/<sequence>.words.json`; `none` turns words off; or pick any listed words file. |
+| `max_frames` | 0 = whole clip; otherwise only the first N frames (quick tests). |
+
+Outputs: `images`, `audio`, `fps`, `frame_count`, `words` (WORDS), `video_path`. Video is decoded with ffmpeg.
+
+The dropdowns are filled when ComfyUI starts and refreshed in the browser: press **refresh lists** on the node after rendering new sequences. Choosing an episode narrows the sequence and take lists to that episode. A status line shows the chosen take and words file.
+
+### Load Words (`ShortsLoadWords`)
+
+Pick a words.json from the dropdown (every file under the words root, plus uploads), or press **upload words.json** to add one (it is copied to `input/shortskit_words/`). `time_offset` shifts every word. The transcript is shown on the node.
+
+### Fix Words (`ShortsFixWords`)
+
+Speech recognition sometimes mishears a word. Fix Words corrects it and keeps the timing, so captions and word-keyed animations use the right word:
+
+```text
+built=billed          every "built" becomes "billed"
+built#2=billed        only the 2nd "built"
+cube cuttle=kubectl   several words into one
+uh=                   empty right side deletes the word
+# comment
+```
+
+Matching ignores case and punctuation; the original punctuation and capitalisation are kept. The fixed transcript and the list of changes (and rules that matched nothing) show live on the node as you type.
+
+### Word-keyed fields and close matches
+
+Motion nodes accept spoken words instead of seconds: `punch_word` on Animated Zoom, `count_start_word` on Animated Counter, `start_word` on Kinetic Text and Cost Bar, plus `end_word` on all three overlay nodes. `billed#2` means the second "billed". When a word is not in the transcript, the closest spoken word is used and a warning appears on the node and in the console (fix it with Fix Words to silence it). If nothing is close, the error lists the words that are available.
+
+### Configuration
+
+Defaults suit a layout of `output/vera/sequences/<episode>/` and `user/default/scripts/episodes/<episode>/words/`. To use other folders, create `shortskit.config.json` in the pack folder (or point the `SHORTSKIT_CONFIG` environment variable at a JSON file):
+
+```json
+{
+  "sequences_root": "{output}/my_project/sequences",
+  "words_root": "{output}/my_project/words",
+  "words_subdir": "",
+  "words_suffix": ".words.json",
+  "icon_dirs": ["{input}/icons"],
+  "uploads_dir": "{input}/shortskit_words"
+}
+```
+
+`{output}`, `{input}`, `{user}` and `{temp}` are ComfyUI's folders. Environment variables `SHORTSKIT_SEQUENCES_ROOT`, `SHORTSKIT_WORDS_ROOT` and `SHORTSKIT_ICON_DIRS` (separated like `PATH`) override the file. Restart ComfyUI after changing it.
 
 ## Captions
 
@@ -74,7 +140,7 @@ Give the node a word-timed JSON file (or paste / connect the JSON), pick a capti
 1. **Load the video**
    - Native **Load Video** (files in the ComfyUI `input` folder) → **Get Video Components** (images, audio, fps), or
    - **Load Video (Path)** from Video Helper Suite (full path to an MP4).
-2. **Burn Captions** — connect `images`, `audio`, and `fps` (default 25). Set **words_spec** to the word-timed JSON (a file path; optional `:offset` suffix, or use **time_offset**). Default preset is **Spotlight**. Optional: connect a **Caption Style** node for colours, outline, box, keywords, or a `words_json` STRING socket. Do not fill **words_spec** *and* connect **words_json** — the node raises `words_json is connected; clear words_spec`.
+2. **Burn Captions** — connect `images`, `audio`, and `fps` (default 25). Connect `words` from Load Sequence / Fix Words (recommended), or set **words_spec** to the word-timed JSON (a file path; optional `:offset` suffix, or use **time_offset**). Default preset is **Spotlight**. Optional: connect a **Caption Style** node for colours, outline, box, keywords, or a `words_json` STRING socket. Do not fill **words_spec** *and* connect **words_json** — the node raises `words_json is connected; clear words_spec`.
 3. **Place the caption (visual editor)** — see [Visual caption editor](#visual-caption-editor) below.
 4. **Save / preview** — **Video Combine** (VHS: 25 fps, `video/h264-mp4`, audio, filename prefix, preview on) or native **Create Video** + **Save Video**.
 
@@ -136,7 +202,8 @@ Hormozi cycles the active-word colour through a **highlight palette** (lime, yel
 | --- | --- | --- |
 | images | IMAGE | Frame batch to caption |
 | fps | FLOAT | Frame rate (default 25) |
-| words_spec | STRING | Path to a words.json file (optional `:offset` / `@offset` suffix). Alias: `words_file`. |
+| words | WORDS | Optional. From Load Sequence / Load Words / Fix Words. Wins over words_spec and words_json. |
+| words_spec | STRING | Legacy: path to a words.json file (optional `:offset` / `@offset` suffix). Alias: `words_file`. |
 | preset | COMBO | Classic / Hormozi / Spotlight (default Spotlight) |
 | audio | AUDIO | Optional, passed through unchanged |
 | video | VIDEO | Optional native VIDEO when `images` is not connected. Error if both IMAGE and VIDEO are connected |
@@ -242,6 +309,7 @@ Output: the zoomed `IMAGE` batch at the same size, plus `zoom_curve` (a `frame:z
 | `punch_zoom` | 1.25 | Extra zoom at the punch peak, multiplied on top of the push-in. |
 | `punch_attack_frames` | 3 | Frames from `punch_frame` to the peak (fast ease-out). |
 | `punch_release_frames` | 8 | Frames to ease back to the push-in after the peak (smooth ease-in-out). |
+| `words`, `punch_word`, `fps` | –, empty, 25 | Optional: a spoken word for the punch-in instead of `punch_frame` (needs `words`; `fps` turns its time into a frame). |
 | `interpolation` | bicubic | `bicubic` or `bilinear` resampling. |
 | `chunk_size` | 16 | Frames processed at once on the GPU. Lower it if you run out of VRAM. |
 
@@ -268,18 +336,29 @@ All four share the same outputs and canvas inputs:
 | `time_offset` | 0 | Seconds of the timeline at frame 0, to reuse a full-episode timeline on one sequence. |
 | `easing` | per node | `linear`, `ease_out_cubic`, `ease_out_back` (overshoot), `ease_in_out`. |
 | `font` / `font_path` | per node | Bundled *Archivo Black*, *Montserrat Bold* or *Poppins ExtraBold* (SIL OFL 1.1, see `web/fonts/`), or any .ttf/.otf path. |
+| `words` (optional) | – | WORDS from Load Sequence / Fix Words, for the word-keyed fields. Wins over `words_json`. |
 | `overlay_outputs` | True | False returns a 1-frame blank `overlay`/`mask` to save RAM when only `composite` is used (a 225-frame 1080x1920 overlay is several GB as float). |
 
 Positions `x`, `y` are the element centre in % of the canvas. All times are in seconds.
 
 #### Animated Icons (`ShortsAnimatedIcons`)
 
-`timeline_json` is a list of items. `words_json` (optional) is a Whisper `words.json` — inline JSON, an absolute path, or a path relative to ComfyUI's `input/` folder — so items can be keyed to spoken words.
+**Visual editor.** Connect `words` (from Load Sequence or Fix Words) and the node shows the transcript as word chips, a preview frame and the list of icons:
+
+1. Click a word chip to add an icon that appears on that word (or press **+ add icon**).
+2. Click the icon thumbnail to pick another icon from the icon folder.
+3. Press the green **in:** button and click the word where it appears, the red **out:** button and click the word where it leaves (**to end** keeps it until the clip ends).
+4. Drag the icon on the preview to move it; drag the yellow square to resize it.
+5. Choose the entrance, idle and exit moves in the three menus.
+
+The preview is a still of the sequence at the selected icon's entrance (needs Load Sequence upstream). The editor only writes `timeline_json` (tick **show JSON** to see or edit it by hand); nothing is queued. `icon_dir` is a dropdown of the configured icon folders (`auto` searches all of them).
+
+`timeline_json` is a list of items. Words come from the `words` input, or `words_json` (legacy: a Whisper `words.json` as inline JSON, an absolute path, or a path relative to ComfyUI's `input/` folder).
 
 | Key | Default | What it does |
 |---|---|---|
-| `icon` | required | File name with or without `.png`. Searched in `icon_dir` (`;`-separated), `input/icons`, `input/vera/icons`, `input/`, then the pack's `icons/`. |
-| `start` / `word` | required (one) | Appear time in seconds, or a spoken word (`"42"`, `"control planes"`). `nth` picks a later occurrence, `offset` shifts it (default −0.08 s so the icon lands with the word). |
+| `icon` | required | File name with or without `.png`. Searched in `icon_dir`, the configured icon folders (`input/icons`, `input/vera/icons`), `input/`, then the pack's `icons/`. |
+| `start` / `word` | required (one) | Appear time in seconds, or a spoken word (`"42"`, `"control planes"`, `"billed#2"`). A missing word uses the closest spoken word with a warning. `nth` picks a later occurrence, `offset` shifts it (default −0.08 s so the icon lands with the word). |
 | `end` / `end_word` / `duration` | clip end | When the exit starts. `end_offset`, `end_nth` work like `offset`, `nth`. |
 | `x`, `y` | 50, 30 | Centre in %. |
 | `size` | 180 | Icon width in px. |
@@ -299,7 +378,7 @@ Positions `x`, `y` are the element centre in % of the canvas. All times are in s
 ]
 ```
 
-The pack ships no icons; put your own PNGs in `input/icons` (or point `icon_dir` at a folder). Check the licence of any icon set you use; the demo image above uses [Font Awesome Free](https://fontawesome.com) icons (see [Credits](#credits-and-licences)).
+The pack ships no icons; put your own PNGs in `input/icons` (or add folders to `icon_dirs` in `shortskit.config.json`, see [Configuration](#configuration)). Check the licence of any icon set you use; the demo image above uses [Font Awesome Free](https://fontawesome.com) icons (see [Credits](#credits-and-licences)).
 
 #### Animated Counter (`ShortsAnimatedCounter`)
 
@@ -321,7 +400,7 @@ The pack ships no icons; put your own PNGs in `input/icons` (or point `icon_dir`
 
 ### Example workflows
 
-The `animated_*`, `kinetic_text` and `cost_bar` workflows in [`examples/`](examples) are Load Video, node, Video Combine graphs. They are generated by [`examples/build_motion_examples.py`](examples/build_motion_examples.py) (`python examples/build_motion_examples.py [words.json]`).
+The `animated_*`, `kinetic_text` and `cost_bar` workflows in [`examples/`](examples) are Load Video, node, Video Combine graphs. They are generated by [`examples/build_motion_examples.py`](examples/build_motion_examples.py) (`python examples/build_motion_examples.py [words.json]`). [`sequence_pipeline_workflow.json`](examples/sequence_pipeline_workflow.json) is generated by [`examples/build_sequence_pipeline.py`](examples/build_sequence_pipeline.py).
 
 ## Development
 
@@ -330,7 +409,7 @@ cd ComfyUI-ShortsKit
 python -m pytest tests
 ```
 
-The motion tests need `torch`, `numpy` and `Pillow`; without them only the caption tests run. The core code in `captions/`, `motion/` and `common/` does not import ComfyUI; the `nodes.py` files are the thin ComfyUI wrappers and the root `__init__.py` registers both groups. Modules use relative imports, so the folder must be imported as a package (which ComfyUI does). `python shortskit_cli.py --help` runs the caption CLI without ComfyUI.
+The motion tests need `torch`, `numpy` and `Pillow`; without them only the caption tests run. The core code in `captions/`, `motion/` and `common/` does not import ComfyUI; the `nodes.py` files are the thin ComfyUI wrappers and the root `__init__.py` registers all three groups. Modules use relative imports, so the folder must be imported as a package (which ComfyUI does). `python shortskit_cli.py --help` runs the caption CLI without ComfyUI.
 
 ## Credits and licences
 

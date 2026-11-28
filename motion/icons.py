@@ -20,7 +20,7 @@ from PIL import Image
 
 from .easing import ease
 from .overlay import place, with_shadow
-from .words import find_word, load_words
+from .words import load_words, lookup_word
 
 IN_ANIMS = ["pop", "slide", "drop", "fade", "none"]
 IDLE_ANIMS = ["none", "float", "bob", "wiggle", "pulse", "orbit"]
@@ -49,23 +49,31 @@ class IconItem:
     extra: dict = field(default_factory=dict)
 
 
-def _time(spec: dict, key_time: str, key_word: str, words: list[dict]) -> Optional[float]:
-    """Seconds from an explicit time key, or from a keyword (its start + offset)."""
+def _time(spec: dict, key_time: str, key_word: str, words: list[dict],
+          warnings: Optional[list] = None) -> Optional[float]:
+    """Seconds from an explicit time key, or from a keyword (its start + offset).
+
+    A keyword may carry an occurrence ("billed#2"); a missing word falls back to
+    the closest spoken word and adds a warning.
+    """
     if spec.get(key_time) is not None:
         return float(spec[key_time])
     if spec.get(key_word):
         is_start = key_word == "word"
-        nth = int(spec.get("nth" if is_start else "end_nth", 1))
-        hit = find_word(words, spec[key_word], nth)
-        if hit is None:
-            raise ValueError(f"Word '{spec[key_word]}' (occurrence {nth}) not found in words.json")
+        nth = spec.get("nth" if is_start else "end_nth")
+        hit = lookup_word(words, str(spec[key_word]), int(nth) if nth else None)
+        if hit.warning and warnings is not None:
+            warnings.append(hit.warning)
         offset = float(spec.get("offset", -0.08) if is_start else spec.get("end_offset", 0.0))
-        return hit["start"] + offset
+        return hit.start + offset
     return None
 
 
-def parse_timeline(timeline: Any, words_source: Any = None, clip_end: Optional[float] = None) -> list[IconItem]:
+def parse_timeline(timeline: Any, words_source: Any = None, clip_end: Optional[float] = None,
+                   warnings: Optional[list] = None) -> list[IconItem]:
     """Parse the JSON timeline into IconItems; 'count' expands into a staggered row."""
+    if isinstance(timeline, str) and not timeline.strip():
+        return []
     data = json.loads(timeline) if isinstance(timeline, str) else timeline
     if isinstance(data, dict):
         data = data.get("items", [])
@@ -74,10 +82,10 @@ def parse_timeline(timeline: Any, words_source: Any = None, clip_end: Optional[f
     for idx, spec in enumerate(data or []):
         if "icon" not in spec:
             raise ValueError(f"Timeline item {idx} has no 'icon'")
-        start = _time(spec, "start", "word", words)
+        start = _time(spec, "start", "word", words, warnings)
         if start is None:
             raise ValueError(f"Item {idx} ({spec['icon']}) needs 'start' (seconds) or 'word'")
-        end = _time(spec, "end", "end_word", words)
+        end = _time(spec, "end", "end_word", words, warnings)
         if end is None and spec.get("duration") is not None:
             end = start + float(spec["duration"])
         if end is None:

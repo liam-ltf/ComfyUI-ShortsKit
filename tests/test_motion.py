@@ -55,7 +55,7 @@ def test_parse_timeline_word_keying_and_count():
     assert parse_timeline([{"icon": "box", "start": 1}], clip_end=9)[0].end == 9
 
 
-@pytest.mark.parametrize("spec", [{"start": 1}, {"icon": "box"}, {"icon": "box", "word": "nope"},
+@pytest.mark.parametrize("spec", [{"start": 1}, {"icon": "box"}, {"icon": "box", "word": "zzqx"},
                                   {"icon": "box", "start": 0, "in": "explode"}])
 def test_parse_timeline_errors(spec):
     with pytest.raises(ValueError):

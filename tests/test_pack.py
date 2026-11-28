@@ -12,6 +12,9 @@ pytest.importorskip("torch")
 ROOT = Path(__file__).resolve().parents[1]
 
 EXPECTED_KEYS = {
+    "ShortsLoadSequence",
+    "ShortsLoadWords",
+    "ShortsFixWords",
     "BurnCaptions",
     "ASSStylePreset",
     "WordsJsonToASS",
@@ -54,6 +57,8 @@ def test_categories(pack):
     assert cats["WordsJsonToASS"] == "ShortsKit/Captions/legacy"
     for key in ("ShortsAnimatedZoom", "ShortsAnimatedIcons", "ShortsAnimatedCounter", "ShortsKineticText", "ShortsCostBar"):
         assert cats[key] == "ShortsKit/Motion"
+    for key in ("ShortsLoadSequence", "ShortsLoadWords", "ShortsFixWords"):
+        assert cats[key] == "ShortsKit/IO"
 
 
 def test_bundled_fonts_exist():

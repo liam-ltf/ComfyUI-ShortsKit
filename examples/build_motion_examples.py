@@ -26,7 +26,8 @@ def widget_values(cls, overrides):
     for section in ("required", "optional"):
         for name, spec in it.get(section, {}).items():
             kind = spec[0]
-            if isinstance(kind, str) and kind in ("IMAGE", "MASK", "AUDIO"):
+            # Sockets (IMAGE, AUDIO, WORDS, ...) carry no widget value.
+            if isinstance(kind, str) and kind not in ("INT", "FLOAT", "STRING", "BOOLEAN"):
                 continue
             default = spec[1].get("default") if len(spec) > 1 else None
             if default is None and isinstance(kind, list):
@@ -59,7 +60,9 @@ def build(node_type, title, group_title, notes, overrides, prefix, out_name):
         if n["id"] == 6:
             n["widgets_values"]["filename_prefix"] = prefix
         if n["id"] == 5:
-            n["widgets_values"] = [n["widgets_values"][0].replace("s03_animated_zoom", prefix.split("/")[-1])]
+            name = prefix.split("/")[-1]
+            text = n["widgets_values"][0].replace("s03_animated_zoom", name)
+            n["widgets_values"] = [text.replace("animated_zoom_XXXXX", f"{name}_XXXXX")]
     d["groups"][1]["title"] = group_title
     (ROOT / "examples" / out_name).write_text(json.dumps(d, indent=2), encoding="utf-8")
     print("wrote", out_name)
@@ -68,13 +71,13 @@ def build(node_type, title, group_title, notes, overrides, prefix, out_name):
 ICONS_TL = [
     {"icon": "fa-server-plate", "word": "nodes", "end_word": "42", "count": 3, "spacing": 22, "stagger": 0.15,
      "x": 50, "y": 39, "size": 170, "in": "pop", "idle": "bob", "out": "shrink"},
-    {"icon": "aws-ec2", "word": "42", "end_word": "14", "x": 30, "y": 39, "size": 180,
+    {"icon": "fa-users-plate", "word": "42", "end_word": "14", "x": 30, "y": 39, "size": 180,
      "in": "slide", "from": "left", "idle": "float", "out": "fade"},
-    {"icon": "k8s-node", "word": "machines", "end_word": "14", "x": 70, "y": 39, "size": 180,
+    {"icon": "fa-chart-line-plate", "word": "machines", "end_word": "14", "x": 70, "y": 39, "size": 180,
      "in": "slide", "from": "right", "idle": "bob", "out": "fade"},
-    {"icon": "k8s-control-plane", "word": "control", "end_word": "billed", "x": 30, "y": 39, "size": 180,
+    {"icon": "fa-fire-plate", "word": "control", "end_word": "billed", "x": 30, "y": 39, "size": 180,
      "in": "drop", "idle": "pulse", "out": "fade"},
-    {"icon": "k8s-logo", "word": "planes", "end_word": "billed", "x": 70, "y": 39, "size": 170,
+    {"icon": "fa-magnifying-glass-plate", "word": "planes", "end_word": "billed", "x": 70, "y": 39, "size": 170,
      "in": "pop", "idle": "orbit", "out": "shrink"},
     {"icon": "fa-credit-card-plate", "word": "billed", "end_word": "runs", "x": 50, "y": 39, "size": 230,
      "in": "pop", "idle": "wiggle", "out": "shrink"},
@@ -86,10 +89,11 @@ words_inline = json.dumps({"words": [{"word": w["word"], "start": w["start"], "e
 
 build("ShortsAnimatedIcons", "Animated Icons", "Animated Icons",
       "ANIMATED ICONS (ShortsKit Motion)\nIcons pop/slide/drop in on spoken words, keep moving (bob, float, pulse, "
-      "orbit, wiggle) and leave. Servers pop on 'nodes', EC2 + k8s nodes on '42 machines', control plane on "
+      "orbit, wiggle) and leave. Servers pop on 'nodes', people + a growth chart on '42 machines', a fire on "
       "'control planes', card on 'billed', clock on 'hour'. y=39% sits between the cards and the speaker's face.\n"
-      "Icons are read from input/icons (or icon_dir). words_json holds the words inline; paste a path "
-      "(absolute or relative to input/) for another sequence.\nTweak: per item in/idle/out, x/y %, size px, "
+      "Icons are read from input/icons and input/vera/icons (pick one with icon_dir). Use the visual editor on the "
+      "node: click words, drag icons on the preview. words_json holds the words inline here; prefer connecting "
+      "WORDS from Load Sequence (see sequence_pipeline).\nTweak: per item in/idle/out, x/y %, size px, "
       "word/end_word, count+spacing+stagger.",
       {"timeline_json": json.dumps(ICONS_TL, indent=1), "words_json": words_inline, "overlay_outputs": False},
       "ShortsKit/animated_icons", "animated_icons_workflow.json")

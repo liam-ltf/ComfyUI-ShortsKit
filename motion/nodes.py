@@ -15,6 +15,9 @@ from .overlay import blank, composite_onto, frames_to_tensors
 from .text_fx import (EXITS, FONT_NAMES, KINETIC_MODES, VERA, render_cost_bars,
                                    render_counter, render_kinetic_text)
 from .zoom import INTERPOLATIONS, apply_zoom, zoom_curve
+from ..common.config import load_config
+from ..common.word_lookup import lookup_word
+from ..common.words_type import WORDS_TYPE, words_list
 
 _PACK = Path(__file__).resolve().parent.parent  # pack root
 
@@ -28,6 +31,38 @@ def _work_device():
         return mm.get_torch_device()
     except Exception:
         return None
+
+
+_WORDS_TIP = ("Transcript (WORDS) from Load Sequence, Load Words or Fix Words. Preferred over words_json; "
+              "word fields such as start_word use it to find times.")
+
+
+def _words_socket() -> tuple:
+    return (WORDS_TYPE, {"tooltip": _WORDS_TIP})
+
+
+def _word_field(tip: str) -> tuple:
+    return ("STRING", {"default": "", "tooltip": tip + " Needs the words input. 'billed#2' = 2nd occurrence. "
+                                                   "Empty = use the seconds widget."})
+
+
+def word_time(words, ref: str, warnings: list, lead: float = 0.0):
+    """Start time of a spoken word (+ lead), or None when ref is empty."""
+    if not str(ref or "").strip():
+        return None
+    hit = lookup_word(words_list(words), str(ref))
+    if hit.warning:
+        warnings.append(hit.warning)
+    return hit.start + lead
+
+
+def with_warnings(result: tuple, warnings: list, node_name: str):
+    """Attach warnings to the node UI (and the console) when there are any."""
+    if not warnings:
+        return result
+    for line in warnings:
+        print(f"[ShortsKit] {node_name}: {line}")
+    return {"ui": {"shortskit_warnings": list(warnings)}, "result": result}
 
 
 class ShortsAnimatedZoom:
@@ -61,6 +96,10 @@ class ShortsAnimatedZoom:
                 "interpolation": (INTERPOLATIONS, {"default": "bicubic"}),
                 "chunk_size": ("INT", {"default": 16, "min": 1, "max": 512, "step": 1,
                                        "tooltip": "Frames processed at once. Lower it if you run out of VRAM."}),
+                "words": _words_socket(),
+                "punch_word": _word_field("Spoken word where the punch-in starts (overrides punch_frame)."),
+                "fps": ("FLOAT", {"default": 25.0, "min": 1.0, "max": 120.0, "step": 1.0,
+                                  "tooltip": "Frame rate, used to turn punch_word into a frame."}),
             },
         }
 
@@ -72,12 +111,17 @@ class ShortsAnimatedZoom:
 
     def zoom(self, images, zoom_start, zoom_end, easing, center_x, center_y,
              punch_frame=-1, punch_zoom=1.25, punch_attack_frames=3, punch_release_frames=8,
-             interpolation="bicubic", chunk_size=16):
+             interpolation="bicubic", chunk_size=16, words=None, punch_word="", fps=25.0):
+        warnings: list = []
+        t = word_time(words, punch_word, warnings, lead=-0.04)
+        if t is not None:
+            punch_frame = max(0, int(round(t * float(fps or 25.0))))
         curve = zoom_curve(images.shape[0], zoom_start, zoom_end, easing, punch_frame,
                            punch_zoom, punch_attack_frames, punch_release_frames)
         out = apply_zoom(images, curve, center_x, center_y, interpolation, chunk_size,
                          device=_work_device())
-        return (out, ", ".join(f"{i}:{z:.4f}" for i, z in enumerate(curve)))
+        result = (out, ", ".join(f"{i}:{z:.4f}" for i, z in enumerate(curve)))
+        return with_warnings(result, warnings, "Animated Zoom")
 
 
 def _input_dir() -> Path | None:
@@ -90,13 +134,28 @@ def _input_dir() -> Path | None:
 
 
 def default_icon_dirs(extra: str = "") -> list[str]:
-    """Search order: icon_dir widget (';'-separated), ComfyUI input/icons, input/vera/icons, input/, pack icons/."""
-    dirs = [d.strip() for d in str(extra or "").split(";") if d.strip()]
+    """Search order: icon_dir widget (a folder, or ';'-separated folders; 'auto' = none), the configured
+    icon_dirs, ComfyUI input/icons, input/vera/icons, input/, pack icons/."""
+    raw = str(extra or "").strip()
+    dirs = [] if raw.lower() in ("", "auto") else [d.strip() for d in raw.split(";") if d.strip()]
+    try:
+        dirs += [str(d) for d in load_config().icon_dirs]
+    except Exception:
+        pass
     inp = _input_dir()
     if inp is not None:
         dirs += [str(inp / "icons"), str(inp / "vera" / "icons"), str(inp)]
     dirs.append(str(_PACK / "icons"))
-    return dirs
+    return list(dict.fromkeys(dirs))
+
+
+def _icon_dir_choices() -> list[str]:
+    try:
+        from ..loaders.api import icon_dir_choices
+
+        return icon_dir_choices(load_config())
+    except Exception:
+        return ["auto"]
 
 
 def _resolve_canvas(images, width, height, frames, fps, time_offset, auto):
@@ -134,9 +193,9 @@ _OVERLAY_TOOLTIP = ("Off = return a 1-frame blank overlay/mask to save RAM when 
 _ICONS_EXAMPLE = """[
   {"icon": "fa-server-plate", "word": "nodes", "end_word": "42", "count": 3, "spacing": 25,
    "x": 50, "y": 30, "size": 170, "in": "pop", "idle": "bob", "out": "shrink"},
-  {"icon": "aws-ec2", "word": "machines", "end_word": "14", "x": 28, "y": 32, "size": 190,
+  {"icon": "fa-users-plate", "word": "machines", "end_word": "14", "x": 28, "y": 32, "size": 190,
    "in": "slide", "from": "left", "idle": "float", "out": "slide"},
-  {"icon": "k8s-control-plane", "word": "control planes", "end_word": "billed", "x": 72, "y": 32,
+  {"icon": "fa-fire-plate", "word": "control planes", "end_word": "billed", "x": 72, "y": 32,
    "size": 190, "in": "drop", "idle": "pulse", "out": "fade"},
   {"icon": "fa-credit-card-plate", "word": "billed", "x": 50, "y": 32, "size": 230,
    "in": "pop", "idle": "wiggle", "out": "shrink"}
@@ -162,17 +221,25 @@ class ShortsAnimatedIcons:
                                    "tooltip": "0 = as many frames as the images input, else up to the last icon's end."}),
                 "time_offset": ("FLOAT", {"default": 0.0, "min": -3600.0, "max": 3600.0, "step": 0.01,
                                           "tooltip": "Seconds added to the frame time (frame 0 = this time in the timeline)."}),
-                "icon_dir": ("STRING", {"default": "",
-                                        "tooltip": "Extra icon folders (';'-separated). Also searched: input/icons, input/vera/icons, input/."}),
+                "icon_dir": (_icon_dir_choices(), {"default": "auto",
+                                                   "tooltip": "auto = all configured icon folders (input/icons, "
+                                                              "input/vera/icons, ...). Pick one folder to limit the "
+                                                              "editor's icon list."}),
                 "shadow": ("BOOLEAN", {"default": True, "tooltip": "Soft drop shadow under each icon."}),
             },
             "optional": {
                 "images": ("IMAGE", {"tooltip": "Footage to draw the icons on. Size and frame count follow it."}),
                 "words_json": ("STRING", {"multiline": True, "default": "",
-                                          "tooltip": "Path to a words.json (or its JSON) for items keyed with 'word'."}),
+                                          "tooltip": "Legacy: path to a words.json (or its JSON). Prefer the words "
+                                                     "input (Load Sequence / Load Words), which wins when connected."}),
                 "overlay_outputs": ("BOOLEAN", {"default": True, "tooltip": _OVERLAY_TOOLTIP}),
+                "words": _words_socket(),
             },
         }
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, icon_dir):
+        return True
 
     RETURN_TYPES = ("IMAGE", "IMAGE", "MASK")
     RETURN_NAMES = ("composite", "overlay", "mask")
@@ -181,17 +248,19 @@ class ShortsAnimatedIcons:
     DESCRIPTION = "Moving icons while someone talks: pop/slide/drop in, idle motion, exit; keyword-timed."
 
     def render(self, timeline_json, width, height, fps, frames, time_offset, icon_dir, shadow,
-               images=None, words_json="", overlay_outputs=True):
+               images=None, words_json="", overlay_outputs=True, words=None):
         clip_end = None
         if images is not None:
             clip_end = time_offset + images.shape[0] / fps
         elif frames > 0:
             clip_end = time_offset + frames / fps
-        items = parse_timeline(timeline_json, _resolve_words(words_json), clip_end)
+        source = words_list(words) if words is not None and words_list(words) else _resolve_words(words_json)
+        warnings: list = []
+        items = parse_timeline(timeline_json, source, clip_end, warnings=warnings)
         w, h, n = _resolve_canvas(images, width, height, frames, fps, time_offset,
                                   lambda f, o: auto_frames(items, f, o))
         it = render_icons(items, n, w, h, fps, time_offset, default_icon_dirs(icon_dir), shadow)
-        return _finish(it, images, overlay_outputs, h, w)
+        return with_warnings(_finish(it, images, overlay_outputs, h, w), warnings, "Animated Icons")
 
 
 def _canvas_inputs(default_frames: int = 0) -> dict:
@@ -219,11 +288,15 @@ def _style_inputs(font="Archivo Black", size=180, color="#FFFFFF") -> dict:
     }
 
 
-def _optional_common() -> dict:
+def _optional_common(start_word: str = "start_word", start_tip: str = "Spoken word where it starts.") -> dict:
+    # New inputs are appended after the v0.4 ones so saved widgets_values stay aligned.
     return {
         "images": ("IMAGE", {"tooltip": "Footage to draw on. Size and frame count follow it."}),
         "font_path": ("STRING", {"default": "", "tooltip": "Optional .ttf/.otf path; overrides 'font'."}),
         "overlay_outputs": ("BOOLEAN", {"default": True, "tooltip": _OVERLAY_TOOLTIP}),
+        "words": _words_socket(),
+        start_word: _word_field(start_tip),
+        "end_word": _word_field("Spoken word where it leaves (overrides end_time)."),
     }
 
 
@@ -262,7 +335,7 @@ class ShortsAnimatedCounter:
                 **_style_inputs("Archivo Black", 160, "#FFFFFF"),
                 **_canvas_inputs(),
             },
-            "optional": _optional_common(),
+            "optional": _optional_common("count_start_word", "Spoken word where counting starts (overrides count_start)."),
         }
 
     RETURN_TYPES, RETURN_NAMES, FUNCTION, CATEGORY = _OUT, _OUT_NAMES, "render", CATEGORY
@@ -271,14 +344,20 @@ class ShortsAnimatedCounter:
     def render(self, start_value, end_value, decimals, prefix, suffix, thousands_separator, count_start,
                count_duration, end_time, easing, pop, color_shift, end_color, font, font_size, color,
                stroke_color, stroke_width, x, y, width, height, fps, frames, time_offset,
-               images=None, font_path="", overlay_outputs=True):
+               images=None, font_path="", overlay_outputs=True, words=None, count_start_word="", end_word=""):
+        warnings: list = []
+        t = word_time(words, count_start_word, warnings, lead=-0.1)
+        count_start = count_start if t is None else t
+        t = word_time(words, end_word, warnings, lead=-0.05)
+        end_time = end_time if t is None else t
         default_s = (end_time if end_time > 0 else count_start + count_duration + 1.5) - time_offset
-        return _run(render_counter, images, width, height, fps, frames, time_offset, default_s, overlay_outputs,
+        return with_warnings(_run(render_counter, images, width, height, fps, frames, time_offset, default_s, overlay_outputs,
                     start_value=start_value, end_value=end_value, decimals=decimals, prefix=prefix,
                     suffix=suffix, thousands=thousands_separator, count_start=count_start,
                     count_duration=count_duration, end_time=end_time, easing=easing, x=x, y=y, font=font,
                     font_size=font_size, font_path=font_path, color=color, stroke_color=stroke_color,
-                    stroke_width=stroke_width, pop=pop, color_shift=color_shift, end_color=end_color)
+                    stroke_width=stroke_width, pop=pop, color_shift=color_shift, end_color=end_color),
+                             warnings, "Animated Counter")
 
 
 class ShortsKineticText:
@@ -315,14 +394,21 @@ class ShortsKineticText:
 
     def render(self, text, mode, start, enter_duration, end_time, exit, exit_duration, easing, slam_scale,
                stagger, from_dir, shake, shake_strength, font, font_size, color, stroke_color, stroke_width,
-               x, y, width, height, fps, frames, time_offset, images=None, font_path="", overlay_outputs=True):
+               x, y, width, height, fps, frames, time_offset, images=None, font_path="", overlay_outputs=True,
+               words=None, start_word="", end_word=""):
+        warnings: list = []
+        t = word_time(words, start_word, warnings, lead=-0.08)
+        start = start if t is None else t
+        t = word_time(words, end_word, warnings)
+        end_time = end_time if t is None else t
         default_s = (end_time if end_time > 0 else start + 2.5) - time_offset
-        return _run(render_kinetic_text, images, width, height, fps, frames, time_offset, default_s,
+        return with_warnings(_run(render_kinetic_text, images, width, height, fps, frames, time_offset, default_s,
                     overlay_outputs, text=text, mode=mode, start=start, enter_duration=enter_duration,
                     end_time=end_time, exit=exit, exit_duration=exit_duration, easing=easing, x=x, y=y,
                     font=font, font_size=font_size, font_path=font_path, color=color,
                     stroke_color=stroke_color, stroke_width=stroke_width, shake=shake,
-                    shake_strength=shake_strength, slam_scale=slam_scale, stagger=stagger, from_dir=from_dir)
+                    shake_strength=shake_strength, slam_scale=slam_scale, stagger=stagger, from_dir=from_dir),
+                             warnings, "Kinetic Text")
 
 
 _BARS_EXAMPLE = """[
@@ -371,14 +457,21 @@ class ShortsCostBar:
 
     def render(self, bars_json, max_value, start, fill_duration, stagger, end_time, easing, panel, panel_width,
                bar_height, gap, corner_radius, font, font_size, label_color, track_color, panel_color, x, y,
-               width, height, fps, frames, time_offset, images=None, font_path="", overlay_outputs=True):
+               width, height, fps, frames, time_offset, images=None, font_path="", overlay_outputs=True,
+               words=None, start_word="", end_word=""):
+        warnings: list = []
+        t = word_time(words, start_word, warnings, lead=-0.1)
+        start = start if t is None else t
+        t = word_time(words, end_word, warnings)
+        end_time = end_time if t is None else t
         default_s = (end_time if end_time > 0 else start + fill_duration + 2.5) - time_offset
-        return _run(render_cost_bars, images, width, height, fps, frames, time_offset, default_s,
+        return with_warnings(_run(render_cost_bars, images, width, height, fps, frames, time_offset, default_s,
                     overlay_outputs, bars=bars_json, max_value=max_value, start=start,
                     fill_duration=fill_duration, stagger=stagger, end_time=end_time, easing=easing, x=x, y=y,
                     panel_width=panel_width, bar_height=bar_height, gap=gap, corner_radius=corner_radius,
                     panel=panel, font=font, font_size=font_size, font_path=font_path, label_color=label_color,
-                    track_color=track_color, panel_color=panel_color)
+                    track_color=track_color, panel_color=panel_color),
+                             warnings, "Cost Bar")
 
 
 NODE_CLASS_MAPPINGS = {

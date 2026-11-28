@@ -2,22 +2,18 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any, Optional
 
-from ..common.words_io import read_json_source, word_items
-
-
-def normalize(token: str) -> str:
-    return re.sub(r"[^\w%$€]", "", str(token).lower().replace(",", ""))
+from ..common.word_lookup import WordHit, WordNotFoundError, lookup_word  # noqa: F401  (re-exported)
+from ..common.words_type import normalize_token as normalize
+from ..common.words_type import words_list
 
 
 def load_words(source: Any) -> list[dict]:
-    """Accept a path, a JSON string, a dict with 'words', or a list of {word,start,end}."""
+    """Accept WORDS, a path, a JSON string, a dict with 'words', or a list of {word,start,end}."""
     if source is None or source == "":
         return []
-    words = word_items(read_json_source(source if isinstance(source, (list, dict)) else str(source)))
-    return [w for w in words if "word" in w and "start" in w]
+    return words_list(source)
 
 
 def find_word(words: list[dict], query: str, nth: int = 1) -> Optional[dict]:

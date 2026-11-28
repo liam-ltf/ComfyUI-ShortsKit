@@ -15,7 +15,8 @@ from .burn import burn_ass, burn_frames_ass, find_ffmpeg
 from .core import build_ass, caption_line_at, words_to_ass
 from .presets import list_presets, load_preset, preset_summary
 from .style import CaptionStyle, apply_overrides
-from .words import resolve_caption_words
+from .words import load_words, merge_tokens, resolve_caption_words
+from ..common.words_type import WORDS_TYPE, words_list
 
 CATEGORY = "ShortsKit/Captions"
 CATEGORY_LEGACY = "ShortsKit/Captions/legacy"
@@ -341,6 +342,27 @@ def resolve_words_inputs(
     if raw and path:
         raise ValueError(WORDS_JSON_CONFLICT)
     return path, raw
+
+
+def resolve_burn_words(words=None, words_spec: str = "", words_json: str = "", words_file: str = "",
+                       time_offset: float = 0.0):
+    """Caption words. A connected, non-empty WORDS input wins over the path / JSON widgets."""
+    items = words_list(words) if words is not None else []
+    if items:
+        collected = merge_tokens(load_words(items))
+        if time_offset:
+            collected = [w.shifted(float(time_offset)) for w in collected]
+        return collected
+    path_spec, raw_json = resolve_words_inputs(words_spec=words_spec, words_json=words_json, words_file=words_file)
+    found = resolve_caption_words(path_spec, raw_json, offset=float(time_offset or 0.0))
+    if not found:
+        if words is not None:
+            note = (words.get("meta", {}) or {}).get("note", "") if isinstance(words, dict) else ""
+            raise ValueError("The words input is empty" + (f" ({note})" if note else "")
+                             + ". Pick a words file on Load Sequence / Load Words.")
+        raise ValueError("No words provided. Connect words (Load Sequence / Load Words), "
+                         "or set words_spec to a words.json path.")
+    return found
 
 
 def images_and_video_connected(images, video) -> bool:
@@ -692,6 +714,11 @@ class BurnCaptions:
                 "tooltip": "Optional alias for words_spec (path to a words.json, optional :offset suffix). Leave empty and use words_spec unless you prefer this name.",
             },
         )
+        # v0.5: WORDS socket from Load Sequence / Load Words / Fix Words (wins over the path widgets).
+        optional["words"] = (
+            WORDS_TYPE,
+            {"tooltip": "Preferred: transcript from Load Sequence, Load Words or Fix Words. When connected, words_spec / words_json are ignored."},
+        )
         return {
             "required": {
                 "images": (
@@ -713,7 +740,7 @@ class BurnCaptions:
                     {
                         "multiline": True,
                         "default": "",
-                        "tooltip": "Path to a words.json file (the words file). Optional :offset or @offset suffix is the clip's start on the timeline. Leave empty if you connect words_json. Do not fill both.",
+                        "tooltip": "Legacy: path to a words.json file. Prefer connecting words (Load Sequence / Load Words), which wins when connected. Optional :offset or @offset suffix is the clip's start on the timeline. Leave empty if you connect words_json. Do not fill both.",
                     },
                 ),
                 "preset": (
@@ -772,6 +799,7 @@ class BurnCaptions:
         preview: bool = False,
         preview_frame: int = 0,
         words_file: str = "",
+        words=None,
         unique_id=None,
     ):
         # A connected VIDEO can supply frames / audio / fps when the IMAGE
@@ -798,16 +826,13 @@ class BurnCaptions:
         if source_fps <= 0:
             source_fps = 25.0
 
-        path_spec, raw_json = resolve_words_inputs(
+        words = resolve_burn_words(
+            words,
             words_spec=words_spec,
             words_json=words_json,
             words_file=words_file,
+            time_offset=float(time_offset or 0.0),
         )
-        words = resolve_caption_words(path_spec, raw_json, offset=float(time_offset or 0.0))
-        if not words:
-            raise ValueError(
-                "No words provided. Set words_spec to a words.json path, or connect words_json."
-            )
 
         resolved = _resolve_style(
             preset,

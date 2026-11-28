@@ -1,0 +1,730 @@
+{
+  "id": "8a59d3c3-86de-44ff-8605-3fb4f75b8ac7",
+  "revision": 0,
+  "last_node_id": 10,
+  "last_link_id": 11,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        20,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "LOAD SEQUENCE\nPick the episode and sequence from the dropdowns (found in output/vera/sequences/<ep>/). take = latest uses the newest take. words = auto loads scripts/episodes/<ep>/words/<seq>.words.json.\nOutputs frames, audio, fps and WORDS (the timed transcript). Press 'refresh lists' after rendering new sequences."
+      ],
+      "title": "Note - Load Sequence",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 0
+    },
+    {
+      "id": 2,
+      "type": "ShortsLoadSequence",
+      "pos": [
+        20,
+        300
+      ],
+      "size": [
+        400,
+        360
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "links": [
+            4
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "frame_count",
+          "localized_name": "frame_count",
+          "type": "INT",
+          "links": [],
+          "slot_index": 3
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "links": [
+            1
+          ],
+          "slot_index": 4
+        },
+        {
+          "name": "video_path",
+          "localized_name": "video_path",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 5
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsLoadSequence"
+      },
+      "widgets_values": [
+        "ep04",
+        "s03",
+        "latest",
+        "auto",
+        0
+      ],
+      "title": "Load Sequence",
+      "order": 1
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        460,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "FIX WORDS\nCorrects transcription mistakes while keeping the timings. One rule per line: wrong=right (built=billed). built#2=billed fixes only the 2nd 'built'. Matching ignores case. The fixed transcript shows on the node. Every node after this uses the fixed words."
+      ],
+      "title": "Note - Fix Words",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 2
+    },
+    {
+      "id": 4,
+      "type": "ShortsFixWords",
+      "pos": [
+        460,
+        300
+      ],
+      "size": [
+        400,
+        360
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "links": [
+            5,
+            8
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "transcript",
+          "localized_name": "transcript",
+          "type": "STRING",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsFixWords"
+      },
+      "widgets_values": [
+        "built=billed"
+      ],
+      "title": "Fix Words",
+      "order": 3
+    },
+    {
+      "id": 5,
+      "type": "Note",
+      "pos": [
+        900,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "BURN CAPTIONS\nBurns word-by-word captions using the connected WORDS (words_spec stays empty). Keep preset Spotlight or pick another; use the canvas editor on the node to place them.\nPasses images, audio and fps on."
+      ],
+      "title": "Note - Burn Captions",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 4
+    },
+    {
+      "id": 6,
+      "type": "BurnCaptions",
+      "pos": [
+        900,
+        300
+      ],
+      "size": [
+        400,
+        800
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 4
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "link": 3,
+          "shape": 7
+        },
+        {
+          "name": "video",
+          "localized_name": "video",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "style",
+          "localized_name": "style",
+          "type": "ASS_STYLE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "words_json",
+          "localized_name": "words_json",
+          "type": "STRING",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 5,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "links": [
+            6
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "links": [
+            10
+          ],
+          "slot_index": 1
+        },
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "links": [
+            7,
+            11
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "video",
+          "localized_name": "video",
+          "type": "VIDEO",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "BurnCaptions"
+      },
+      "widgets_values": [
+        25.0,
+        "",
+        "Spotlight",
+        0.0,
+        "",
+        0,
+        "",
+        "",
+        "",
+        -1.0,
+        -1.0,
+        "from preset",
+        "",
+        -1.0,
+        -1.0,
+        "from preset",
+        0,
+        0.0,
+        "from preset",
+        "",
+        "from preset",
+        "",
+        "",
+        -1,
+        "from preset",
+        "",
+        "",
+        -1.0,
+        false,
+        0,
+        ""
+      ],
+      "title": "Burn Captions",
+      "order": 5
+    },
+    {
+      "id": 7,
+      "type": "Note",
+      "pos": [
+        1340,
+        40
+      ],
+      "size": [
+        400,
+        230
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "ANIMATED ICONS\nIcons appear and leave on spoken words. Use the editor on the node: click a word chip to add an icon there, click the start/end buttons then a word, drag icons on the preview, drag the yellow handle to resize, pick the in/idle/out moves. icon_dir chooses the icon folder."
+      ],
+      "title": "Note - Animated Icons",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 6
+    },
+    {
+      "id": 8,
+      "type": "ShortsAnimatedIcons",
+      "pos": [
+        1340,
+        300
+      ],
+      "size": [
+        480,
+        900
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "fps",
+          "localized_name": "fps",
+          "type": "FLOAT",
+          "widget": {
+            "name": "fps"
+          },
+          "link": 7
+        },
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 6,
+          "shape": 7
+        },
+        {
+          "name": "words",
+          "localized_name": "words",
+          "type": "WORDS",
+          "link": 8,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            9
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsAnimatedIcons"
+      },
+      "widgets_values": [
+        "[\n  {\"icon\": \"fa-server-plate\", \"word\": \"nodes\", \"end_word\": \"42\", \"count\": 3, \"spacing\": 22, \"stagger\": 0.15, \"x\": 50, \"y\": 39, \"size\": 170, \"in\": \"pop\", \"idle\": \"bob\", \"out\": \"shrink\"},\n  {\"icon\": \"fa-users-plate\", \"word\": \"machines\", \"end_word\": \"14\", \"x\": 30, \"y\": 39, \"size\": 180, \"in\": \"slide\", \"idle\": \"float\", \"out\": \"fade\"},\n  {\"icon\": \"fa-fire-plate\", \"word\": \"control\", \"end_word\": \"billed\", \"x\": 70, \"y\": 39, \"size\": 180, \"in\": \"drop\", \"idle\": \"pulse\", \"out\": \"fade\"},\n  {\"icon\": \"fa-credit-card-plate\", \"word\": \"billed\", \"end_word\": \"runs\", \"x\": 50, \"y\": 39, \"size\": 230, \"in\": \"pop\", \"idle\": \"wiggle\", \"out\": \"shrink\"},\n  {\"icon\": \"fa-clock-plate\", \"word\": \"hour\", \"end_word\": \"runs\", \"x\": 72, \"y\": 37, \"size\": 140, \"in\": \"pop\", \"idle\": \"float\", \"out\": \"fade\"}\n]",
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        "auto",
+        true,
+        "",
+        false
+      ],
+      "title": "Animated Icons",
+      "order": 7
+    },
+    {
+      "id": 9,
+      "type": "Note",
+      "pos": [
+        1800,
+        40
+      ],
+      "size": [
+        400,
+        170
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "EXPORT\nSaves an H.264 mp4 with the sequence audio at the sequence fps.\nOutput: output/ShortsKit/sequence_pipeline_XXXXX.mp4. Tweak: crf (lower = better quality)."
+      ],
+      "title": "Note - Export",
+      "color": "#432",
+      "bgcolor": "#653",
+      "order": 8
+    },
+    {
+      "id": 10,
+      "type": "VHS_VideoCombine",
+      "pos": [
+        1800,
+        300
+      ],
+      "size": [
+        400,
+        600
+      ],
+      "flags": {},
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 9
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "link": 10,
+          "shape": 7
+        },
+        {
+          "name": "meta_batch",
+          "localized_name": "meta_batch",
+          "type": "VHS_BatchManager",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "vae",
+          "localized_name": "vae",
+          "type": "VAE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "frame_rate",
+          "localized_name": "frame_rate",
+          "type": "FLOAT",
+          "widget": {
+            "name": "frame_rate"
+          },
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Filenames",
+          "localized_name": "Filenames",
+          "type": "VHS_FILENAMES",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_VideoCombine"
+      },
+      "widgets_values": {
+        "frame_rate": 25,
+        "loop_count": 0,
+        "filename_prefix": "ShortsKit/sequence_pipeline",
+        "format": "video/h264-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 19,
+        "save_metadata": true,
+        "trim_to_audio": false,
+        "pingpong": false,
+        "save_output": true,
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {}
+        }
+      },
+      "title": "Save mp4",
+      "order": 9
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      4,
+      4,
+      0,
+      "WORDS"
+    ],
+    [
+      2,
+      2,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      1,
+      6,
+      2,
+      "AUDIO"
+    ],
+    [
+      4,
+      2,
+      2,
+      6,
+      1,
+      "FLOAT"
+    ],
+    [
+      5,
+      4,
+      0,
+      6,
+      6,
+      "WORDS"
+    ],
+    [
+      6,
+      6,
+      0,
+      8,
+      1,
+      "IMAGE"
+    ],
+    [
+      7,
+      6,
+      2,
+      8,
+      0,
+      "FLOAT"
+    ],
+    [
+      8,
+      4,
+      0,
+      8,
+      2,
+      "WORDS"
+    ],
+    [
+      9,
+      8,
+      0,
+      10,
+      0,
+      "IMAGE"
+    ],
+    [
+      10,
+      6,
+      1,
+      10,
+      1,
+      "AUDIO"
+    ],
+    [
+      11,
+      6,
+      2,
+      10,
+      4,
+      "FLOAT"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Load Sequence",
+      "bounding": [
+        0,
+        0,
+        440,
+        1240
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Fix Words",
+      "bounding": [
+        440,
+        0,
+        440,
+        1240
+      ],
+      "color": "#8a5a9e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Burn Captions",
+      "bounding": [
+        880,
+        0,
+        440,
+        1240
+      ],
+      "color": "#3f8f5a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "Animated Icons",
+      "bounding": [
+        1320,
+        0,
+        520,
+        1240
+      ],
+      "color": "#3f8f8f",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "Export",
+      "bounding": [
+        1780,
+        0,
+        440,
+        1240
+      ],
+      "color": "#b58b2a",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.55,
+      "offset": [
+        40,
+        40
+      ]
+    },
+    "info": "Load Sequence -> Fix Words -> Burn Captions -> Animated Icons -> Save mp4 (WORDS wired everywhere)."
+  },
+  "version": 0.4
+}

@@ -1,5 +1,5 @@
 {
-  "id": "b0c75dd4-d42d-4b7f-9401-ce6212df9d64",
+  "id": "faa4fe05-64fd-4914-abe3-4c0e6cf02d2e",
   "revision": 0,
   "last_node_id": 6,
   "last_link_id": 3,
@@ -211,7 +211,9 @@
         0,
         0.0,
         "",
-        false
+        false,
+        "",
+        ""
       ],
       "title": "Kinetic Text"
     },
