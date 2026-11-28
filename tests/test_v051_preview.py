@@ -137,6 +137,8 @@ def test_icons_preview_resolves_like_the_node():
     billed = [it for it in data["items"] if it["src"] == 1][0]
     assert billed["end"] == 6.0 and billed["start"] == pytest.approx(4.0 - 0.08)
     assert any("built" in w for w in data["warnings"])
+    dup = api.icons_preview('[{"icon": "a", "word": "billed"}, {"icon": "b", "word": "billed"}]', {"words": WORDS})
+    assert len(dup["warnings"]) == 1
     assert api.icons_preview("not json")["error"]
     assert api.icons_preview("", None)["items"] == []
     assert api.icons_preview("[{\"icon\": \"a\", \"word\": \"zzqx\"}]", {"words": WORDS})["error"]

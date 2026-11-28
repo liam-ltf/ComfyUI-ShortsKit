@@ -60,6 +60,7 @@ def with_warnings(result: tuple, warnings: list, node_name: str):
     """Attach warnings to the node UI (and the console) when there are any."""
     if not warnings:
         return result
+    warnings = list(dict.fromkeys(warnings))  # the same fallback can be hit by several items
     for line in warnings:
         print(f"[ShortsKit] {node_name}: {line}")
     return {"ui": {"shortskit_warnings": list(warnings)}, "result": result}

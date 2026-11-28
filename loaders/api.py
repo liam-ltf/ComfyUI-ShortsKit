@@ -202,4 +202,4 @@ def icons_preview(timeline: Any, words: Any = None, clip_end: Any = None) -> dic
         items = parse_timeline(data, words_source=words or None, clip_end=end, warnings=warnings)
     except Exception as exc:  # shown in the editor, never raised to the server
         return {"items": [], "warnings": warnings, "error": str(exc)}
-    return {"items": [item_to_dict(it) for it in items], "warnings": warnings, "error": ""}
+    return {"items": [item_to_dict(it) for it in items], "warnings": list(dict.fromkeys(warnings)), "error": ""}
