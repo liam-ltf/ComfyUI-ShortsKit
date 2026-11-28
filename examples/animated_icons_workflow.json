@@ -1,0 +1,376 @@
+{
+  "id": "df6f3ff8-46b7-4504-95e5-7f058e9c5656",
+  "revision": 0,
+  "last_node_id": 6,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        20,
+        40
+      ],
+      "size": [
+        380,
+        170
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "LOAD\nLoads a vertical clip with its audio at native fps.\nTweak: set the video path to your own clip."
+      ],
+      "title": "Note - Load",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "VHS_LoadVideoPath",
+      "pos": [
+        20,
+        240
+      ],
+      "size": [
+        380,
+        480
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "meta_batch",
+          "localized_name": "meta_batch",
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "localized_name": "vae",
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "localized_name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "frame_count",
+          "localized_name": "frame_count",
+          "type": "INT",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "video_info",
+          "localized_name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_LoadVideoPath"
+      },
+      "widgets_values": {
+        "video": "your_clip.mp4",
+        "force_rate": 0,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "None",
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {}
+        }
+      },
+      "title": "Load video"
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        480,
+        40
+      ],
+      "size": [
+        400,
+        260
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "ANIMATED ICONS (ShortsKit Motion)\nIcons pop/slide/drop in on spoken words, keep moving (bob, float, pulse, orbit, wiggle) and leave. Servers pop on 'nodes', EC2 + k8s nodes on '42 machines', control plane on 'control planes', card on 'billed', clock on 'hour'. y=39% sits between the cards and Vera's ears.\nIcons are read from input/vera/icons (or icon_dir). words_json holds the S3 words inline; paste a path (absolute or relative to input/) for another sequence.\nTweak: per item in/idle/out, x/y %, size px, word/end_word, count+spacing+stagger."
+      ],
+      "title": "Note - Animated Icons",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 4,
+      "type": "ShortsAnimatedIcons",
+      "pos": [
+        480,
+        320
+      ],
+      "size": [
+        400,
+        560
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsAnimatedIcons"
+      },
+      "widgets_values": [
+        "[\n {\n  \"icon\": \"fa-server-plate\",\n  \"word\": \"nodes\",\n  \"end_word\": \"42\",\n  \"count\": 3,\n  \"spacing\": 22,\n  \"stagger\": 0.15,\n  \"x\": 50,\n  \"y\": 39,\n  \"size\": 170,\n  \"in\": \"pop\",\n  \"idle\": \"bob\",\n  \"out\": \"shrink\"\n },\n {\n  \"icon\": \"aws-ec2\",\n  \"word\": \"42\",\n  \"end_word\": \"14\",\n  \"x\": 30,\n  \"y\": 39,\n  \"size\": 180,\n  \"in\": \"slide\",\n  \"from\": \"left\",\n  \"idle\": \"float\",\n  \"out\": \"fade\"\n },\n {\n  \"icon\": \"k8s-node\",\n  \"word\": \"machines\",\n  \"end_word\": \"14\",\n  \"x\": 70,\n  \"y\": 39,\n  \"size\": 180,\n  \"in\": \"slide\",\n  \"from\": \"right\",\n  \"idle\": \"bob\",\n  \"out\": \"fade\"\n },\n {\n  \"icon\": \"k8s-control-plane\",\n  \"word\": \"control\",\n  \"end_word\": \"billed\",\n  \"x\": 30,\n  \"y\": 39,\n  \"size\": 180,\n  \"in\": \"drop\",\n  \"idle\": \"pulse\",\n  \"out\": \"fade\"\n },\n {\n  \"icon\": \"k8s-logo\",\n  \"word\": \"planes\",\n  \"end_word\": \"billed\",\n  \"x\": 70,\n  \"y\": 39,\n  \"size\": 170,\n  \"in\": \"pop\",\n  \"idle\": \"orbit\",\n  \"out\": \"shrink\"\n },\n {\n  \"icon\": \"fa-credit-card-plate\",\n  \"word\": \"billed\",\n  \"end_word\": \"runs\",\n  \"x\": 50,\n  \"y\": 39,\n  \"size\": 230,\n  \"in\": \"pop\",\n  \"idle\": \"wiggle\",\n  \"out\": \"shrink\"\n },\n {\n  \"icon\": \"fa-clock-plate\",\n  \"word\": \"hour\",\n  \"end_word\": \"runs\",\n  \"x\": 72,\n  \"y\": 37,\n  \"size\": 140,\n  \"in\": \"pop\",\n  \"idle\": \"float\",\n  \"out\": \"fade\"\n }\n]",
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        "",
+        true,
+        "{\"words\": [{\"word\": \"three\", \"start\": 0.0, \"end\": 1.08}, {\"word\": \"nodes\", \"start\": 1.08, \"end\": 1.38}, {\"word\": \"each\", \"start\": 1.38, \"end\": 1.76}, {\"word\": \"just\", \"start\": 1.76, \"end\": 2.28}, {\"word\": \"in\", \"start\": 2.28, \"end\": 2.48}, {\"word\": \"case\", \"start\": 2.48, \"end\": 2.76}, {\"word\": \"that's\", \"start\": 2.76, \"end\": 3.52}, {\"word\": \"42\", \"start\": 3.52, \"end\": 3.8}, {\"word\": \"machines\", \"start\": 3.8, \"end\": 4.36}, {\"word\": \"plus\", \"start\": 4.36, \"end\": 5.2}, {\"word\": \"14\", \"start\": 5.2, \"end\": 5.66}, {\"word\": \"control\", \"start\": 5.66, \"end\": 6.0}, {\"word\": \"planes\", \"start\": 6.0, \"end\": 6.38}, {\"word\": \"billed\", \"start\": 6.38, \"end\": 6.6}, {\"word\": \"by\", \"start\": 6.6, \"end\": 6.78}, {\"word\": \"the\", \"start\": 6.78, \"end\": 6.92}, {\"word\": \"hour\", \"start\": 6.92, \"end\": 7.2}, {\"word\": \"before\", \"start\": 7.2, \"end\": 7.82}, {\"word\": \"a\", \"start\": 7.82, \"end\": 7.96}, {\"word\": \"single\", \"start\": 7.96, \"end\": 8.22}, {\"word\": \"app\", \"start\": 8.22, \"end\": 8.48}, {\"word\": \"runs\", \"start\": 8.48, \"end\": 8.74}]}",
+        false
+      ],
+      "title": "Animated Icons"
+    },
+    {
+      "id": 5,
+      "type": "Note",
+      "pos": [
+        940,
+        40
+      ],
+      "size": [
+        400,
+        170
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "EXPORT\nSaves an H.264 mp4 at 25 fps with the original audio.\nOutput: output/ShortsKit/animated_icons_XXXXX.mp4\nTweak: crf (lower = better quality)."
+      ],
+      "title": "Note - Export",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 6,
+      "type": "VHS_VideoCombine",
+      "pos": [
+        940,
+        240
+      ],
+      "size": [
+        400,
+        600
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "link": 3
+        },
+        {
+          "name": "meta_batch",
+          "localized_name": "meta_batch",
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "localized_name": "vae",
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Filenames",
+          "localized_name": "Filenames",
+          "type": "VHS_FILENAMES",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_VideoCombine"
+      },
+      "widgets_values": {
+        "frame_rate": 25,
+        "loop_count": 0,
+        "filename_prefix": "ShortsKit/animated_icons",
+        "format": "video/h264-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 19,
+        "save_metadata": true,
+        "trim_to_audio": false,
+        "pingpong": false,
+        "save_output": true,
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {}
+        }
+      },
+      "title": "Save mp4"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      4,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      2,
+      6,
+      1,
+      "AUDIO"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Load",
+      "bounding": [
+        0,
+        0,
+        420,
+        900
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Animated Icons",
+      "bounding": [
+        460,
+        0,
+        440,
+        900
+      ],
+      "color": "#3f8f5a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Export",
+      "bounding": [
+        920,
+        0,
+        440,
+        900
+      ],
+      "color": "#b58b2a",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.7,
+      "offset": [
+        40,
+        40
+      ]
+    },
+    "info": {}
+  },
+  "version": 0.4
+}

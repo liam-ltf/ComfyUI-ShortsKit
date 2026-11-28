@@ -15,3 +15,15 @@ if "shortskit" not in sys.modules:
     _pkg = types.ModuleType("shortskit")
     _pkg.__path__ = [str(ROOT)]
     sys.modules["shortskit"] = _pkg
+
+
+def _has(module: str) -> bool:
+    import importlib.util
+
+    return importlib.util.find_spec(module) is not None
+
+
+# The motion nodes need torch and Pillow; skip those files when they are missing.
+collect_ignore = []
+if not (_has("torch") and _has("PIL")):
+    collect_ignore += ["test_motion.py", "test_zoom.py", "test_pack.py"]

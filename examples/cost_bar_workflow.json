@@ -1,0 +1,392 @@
+{
+  "id": "90b13607-036a-4747-9edb-c7ea0802d560",
+  "revision": 0,
+  "last_node_id": 6,
+  "last_link_id": 3,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Note",
+      "pos": [
+        20,
+        40
+      ],
+      "size": [
+        380,
+        170
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "LOAD\nLoads a vertical clip with its audio at native fps.\nTweak: set the video path to your own clip."
+      ],
+      "title": "Note - Load",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 2,
+      "type": "VHS_LoadVideoPath",
+      "pos": [
+        20,
+        240
+      ],
+      "size": [
+        380,
+        480
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "meta_batch",
+          "localized_name": "meta_batch",
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "localized_name": "vae",
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "localized_name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            1
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "frame_count",
+          "localized_name": "frame_count",
+          "type": "INT",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "links": [
+            3
+          ],
+          "slot_index": 2
+        },
+        {
+          "name": "video_info",
+          "localized_name": "video_info",
+          "type": "VHS_VIDEOINFO",
+          "links": [],
+          "slot_index": 3
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_LoadVideoPath"
+      },
+      "widgets_values": {
+        "video": "your_clip.mp4",
+        "force_rate": 0,
+        "custom_width": 0,
+        "custom_height": 0,
+        "frame_load_cap": 0,
+        "skip_first_frames": 0,
+        "select_every_nth": 1,
+        "format": "None",
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {}
+        }
+      },
+      "title": "Load video"
+    },
+    {
+      "id": 3,
+      "type": "Note",
+      "pos": [
+        480,
+        40
+      ],
+      "size": [
+        400,
+        260
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "COST BAR (ShortsKit Motion)\nWhite card with 'CPU used 3%' (green) vs 'Billed 100%' (red); bars fill with a 0.35 s stagger from 5.1 s ('14 control planes') and the amounts count up.\nTweak: bars_json (1-3 bars: label, value, suffix/prefix/decimals or fixed 'amount', color), max_value, timings, panel on/off, bar_height, corner_radius, font, x/y %."
+      ],
+      "title": "Note - Cost Bar",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 4,
+      "type": "ShortsCostBar",
+      "pos": [
+        480,
+        320
+      ],
+      "size": [
+        400,
+        560
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "composite",
+          "localized_name": "composite",
+          "type": "IMAGE",
+          "links": [
+            2
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "overlay",
+          "localized_name": "overlay",
+          "type": "IMAGE",
+          "links": [],
+          "slot_index": 1
+        },
+        {
+          "name": "mask",
+          "localized_name": "mask",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 2
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ShortsCostBar"
+      },
+      "widgets_values": [
+        "[\n  {\"label\": \"CPU used\", \"value\": 3, \"suffix\": \"%\", \"color\": \"#2EAA5A\"},\n  {\"label\": \"Billed\", \"value\": 100, \"suffix\": \"%\", \"color\": \"#E5484D\"}\n]",
+        100.0,
+        5.1,
+        1.0,
+        0.35,
+        -1.0,
+        "ease_out_cubic",
+        true,
+        86.0,
+        48,
+        30,
+        24,
+        "Poppins ExtraBold",
+        44,
+        "#14141C",
+        "#E6E6EA",
+        "#FFFFFF",
+        50.0,
+        38.5,
+        1080,
+        1920,
+        25.0,
+        0,
+        0.0,
+        "",
+        false
+      ],
+      "title": "Cost Bar"
+    },
+    {
+      "id": 5,
+      "type": "Note",
+      "pos": [
+        940,
+        40
+      ],
+      "size": [
+        400,
+        170
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {},
+      "widgets_values": [
+        "EXPORT\nSaves an H.264 mp4 at 25 fps with the original audio.\nOutput: output/ShortsKit/cost_bar_XXXXX.mp4\nTweak: crf (lower = better quality)."
+      ],
+      "title": "Note - Export",
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 6,
+      "type": "VHS_VideoCombine",
+      "pos": [
+        940,
+        240
+      ],
+      "size": [
+        400,
+        600
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "images",
+          "localized_name": "images",
+          "type": "IMAGE",
+          "link": 2
+        },
+        {
+          "name": "audio",
+          "localized_name": "audio",
+          "type": "AUDIO",
+          "link": 3
+        },
+        {
+          "name": "meta_batch",
+          "localized_name": "meta_batch",
+          "type": "VHS_BatchManager",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "localized_name": "vae",
+          "type": "VAE",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Filenames",
+          "localized_name": "Filenames",
+          "type": "VHS_FILENAMES",
+          "links": [],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VHS_VideoCombine"
+      },
+      "widgets_values": {
+        "frame_rate": 25,
+        "loop_count": 0,
+        "filename_prefix": "ShortsKit/cost_bar",
+        "format": "video/h264-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 19,
+        "save_metadata": true,
+        "trim_to_audio": false,
+        "pingpong": false,
+        "save_output": true,
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {}
+        }
+      },
+      "title": "Save mp4"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      4,
+      0,
+      "IMAGE"
+    ],
+    [
+      2,
+      4,
+      0,
+      6,
+      0,
+      "IMAGE"
+    ],
+    [
+      3,
+      2,
+      2,
+      6,
+      1,
+      "AUDIO"
+    ]
+  ],
+  "groups": [
+    {
+      "id": 1,
+      "title": "Load",
+      "bounding": [
+        0,
+        0,
+        420,
+        900
+      ],
+      "color": "#3f789e",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "Cost Bar",
+      "bounding": [
+        460,
+        0,
+        440,
+        900
+      ],
+      "color": "#3f8f5a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "Export",
+      "bounding": [
+        920,
+        0,
+        440,
+        900
+      ],
+      "color": "#b58b2a",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.7,
+      "offset": [
+        40,
+        40
+      ]
+    },
+    "info": {}
+  },
+  "version": 0.4
+}

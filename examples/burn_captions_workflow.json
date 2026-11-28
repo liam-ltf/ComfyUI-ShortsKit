@@ -130,7 +130,7 @@
       },
       "widgets_values": [
         25.0,
-        "s03.words.json:0.0",
+        "sample.words.json:0.0",
         "Spotlight",
         0.0,
         "",
@@ -163,7 +163,7 @@
       ],
       "widgets_values_named": {
         "fps": 25.0,
-        "words_spec": "s03.words.json:0.0",
+        "words_spec": "sample.words.json:0.0",
         "preset": "Spotlight",
         "time_offset": 0.0,
         "pos_x_pct": -1.0,

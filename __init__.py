@@ -11,9 +11,11 @@ from __future__ import annotations
 from .captions.nodes import NODE_CLASS_MAPPINGS as _CAPTION_NODES
 from .captions.nodes import NODE_DISPLAY_NAME_MAPPINGS as _CAPTION_NAMES
 from .captions.routes import register_routes
+from .motion.nodes import NODE_CLASS_MAPPINGS as _MOTION_NODES
+from .motion.nodes import NODE_DISPLAY_NAME_MAPPINGS as _MOTION_NAMES
 
-NODE_CLASS_MAPPINGS = dict(_CAPTION_NODES)
-NODE_DISPLAY_NAME_MAPPINGS = dict(_CAPTION_NAMES)
+NODE_CLASS_MAPPINGS = {**_CAPTION_NODES, **_MOTION_NODES}
+NODE_DISPLAY_NAME_MAPPINGS = {**_CAPTION_NAMES, **_MOTION_NAMES}
 
 # The editor JavaScript, presets.json and fonts live in ./web.
 WEB_DIRECTORY = "./web"
